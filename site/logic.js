@@ -8,13 +8,20 @@ const ZK = Object.keys(ZH).sort((a, b) => b.length - a.length);
 const zh = s => /[\u4e00-\u9fff]/.test(s) ? ZH[ZK.find(k => s.includes(k))] || s : s;
 const norm = cache(s => { s = zh(s); s = s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).map(single).join(' '); return ALIAS[s] || s; });
 // Two-word foods that are not a kind of their last word: coconut milk is not milk.
-const OWN = /^(coconut|peanut|almond|sour|ice|cocoa|sweet|rice|glutinous|cream|garlic|onion|tomato|curry|black|green|kidney|baking|oat|soy|cashew|fish|oyster) /;
-const CUT = /^(thigh|breast|leg|wing|drumstick|fillet|steak|strip|chop|clove|noodle)$/;
+const OWN = /^(coconut|peanut|almond|sour|ice|cocoa|sweet|rice|glutinous|cream|garlic|onion|tomato|curry|black|bell|chili|green(?= (onion|bean|tea|curry|pea|chili)\b)|kidney|baking|oat|soy|cashew|fish|oyster) /;
+const CUT = /^((boneless |skinless )*(thigh|breast|tender|tenderloin|leg|wing|drumstick|fillet|filet|steak|strip|chop|clove|noodle|belly|shoulder|loin|rib|butt|shank|brisket|sirloin|chuck|flank|mince|bit))$/;
+// Other names for the same food, used only for matching. Allergy checks read the original name as well.
+const KIND = [[/^((green|red|yellow|orange|mini|sweet|large|small|baby|long) )*(bell |sweet )?peppers?$/, m => /\w pepper/.test(m) ? 'bell pepper' : m], [/^((fresh|green|red|hot|thai|bird eye|birds eye|bird s eye) )*chill?(i|ie|e|y)( pepper)?$|^(jalape[nñ]o|serrano|habanero|fresno|poblano|cayenne)( pepper| chil[ie]+)?$/, 'chili pepper'],
+  [/^(aubergine|(chinese|japanese|baby) eggplant)$/, 'eggplant'], [/^courgette$/, 'zucchini'], [/^(napa|chinese cabbage|wombok)$/, 'napa cabbage'], [/^(string|french|snap) bean$|^haricots? verts?$/, 'green bean'], [/^(parmigiano( reggiano)?|parmesan cheese)$/, 'parmesan'], [/^(pecorino|feta|ricotta|gruyere|paneer) cheese$/, m => m.replace(' cheese', '')], [/^(greek|plain|natural) yogh?urt$|^yoghurt$/, 'yogurt'], [/^beancurd$|^bean curd$/, 'tofu'], [/^rocket$/, 'arugula'], [/^beetroot$/, 'beet']];
+// A specific food also covers the general one a recipe asks for, but not the other way round.
+const SORTS = [['mushroom', /^(dried )?(shiitake|enoki|cremini|portobello|portabella|oyster mushroom|king oyster|maitake|porcini)\b/], ['beef', /^(ribeye|rib eye|sirloin|flank steak|skirt steak|new york strip|chuck roast|brisket|steak)$/], ['fish', /^(salmon|cod|tilapia|halibut|sea ?bass|trout|haddock|snapper|catfish|branzino|pollock)( fillet| filet| steak)?$/], ['green', /^(baby )?(bok choy|choy sum|yu choy|gai lan|spinach|kale|lettuce|romaine|chinese broccoli|swiss chard)$/]];
+const kindOf = cache(s => { const n = norm(s), k = KIND.find(x => x[0].test(n)); return k ? typeof k[1] === 'string' ? k[1] : k[1](n) : n; });
 const hit = cache((have, key) => {
-  have = norm(have); key = norm(key);
+  have = kindOf(have); key = kindOf(key);
   if (have === key || /vinegar$/.test(have) && /vinegar$/.test(key)) return true;
   if (have.endsWith(' ' + key) && !OWN.test(have)) return true;
   if (key.endsWith(' ' + have) && !OWN.test(key)) return true;
+  if (SORTS.some(x => x[0] === key && x[1].test(have))) return true;
   return have.startsWith(key + ' ') && CUT.test(have.slice(key.length + 1));
 });
 const BASICS = /^(water|(olive |neutral |vegetable )?oil|salt|sugar|flour|(black |white )?pepper(corn)?|black peppercorn|.*(cumin|paprika|cinnamon|oregano|thyme|turmeric|chili powder|curry powder|garlic powder|garam masala|cumin seed|bay leaf))$/;
@@ -45,7 +52,8 @@ const breaks = (S, name) => {
     const g = TERMS[k] || ['peanut', 'sesame', 'shellfish', 'nut'].find(x => GROUP[x].test(k) && !/chocolate|pesto|bun|kimchi|curry/.test(k));
     if (g === 'seafood') return inGroup('fish', n) || inGroup('shellfish', n);
     if (g && inGroup(g, n)) return true;
-    return norm(n).split(' ').join(' ').includes(k);
+    const raw = t => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).map(single).join(' '), all = [norm(n), norm(name), kindOf(name), kindOf(core(name))], own = raw(a.replace(/\b(no|allerg(y|ic)|to|free|intolerant|products?)\b|-/gi, ' '));
+    return all.some(t => t.includes(k) || t.includes(kindOf(k)) || own && t.includes(own));
   });
 };
 // Library records are compact. This opens one up into the shape the rest of the app uses.

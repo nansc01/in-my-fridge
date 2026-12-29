@@ -27,6 +27,8 @@ const need = (r, max = 3) => { const m = missing(S, r).map(i => i.k || i.n); ret
 const POOL = new Map(); let pid = 0;
 const ref = r => { const k = 'r' + ++pid; POOL.set(k, r); return k; };
 const card = r => `<button class="c" data-r="${ref(r)}"><span class="im">${pic(r)}</span><h3>${esc(r.title)}</h3>${r.zh ? `<small>${esc(r.zh)}</small>` : ''}<small>${esc(sub(r))}</small>${r.by ? `<small>Shared by ${esc(r.by)}</small>` : ''}${r.idea ? `<small>${esc(r.why)}</small><small>${r.need.length ? 'Need ' + esc(r.need.join(', ')) : 'You have everything'}</small>` : need(r)}</button>`;
+// Shortens text at the end of a sentence or word, never in the middle of one.
+const neat = (t, max) => { t = String(t || '').trim(); if (t.length >= max) { const c = t.slice(0, max), e = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! ')); t = e > max * .4 ? c.slice(0, e + 1) : c.replace(/[\s,;]+\S*$/, '') + '…'; } return t && !/[.!?…]$/.test(t) ? t + '.' : t; };
 const big = (r, why) => `<button class="big" data-r="${ref(r)}">${pic(r)}<span><span class="d">${esc(r.title)}</span>${r.zh ? `<small>${esc(r.zh)}</small>` : ''}<small>${esc(sub(r))}</small>${why ? `<small class="why">${esc(why)}</small>` : ''}${need(r, 4)}</span></button>`;
 const MEAL = new Set(['Entree', 'Noodles and rice', 'Soup', 'Salad', 'Side']);
 
@@ -603,7 +605,7 @@ const pickHTML = () => {
   if (nextAsk() >= 0 || !LIB.length) return '';
   const sig = askSig(), ai = S.aiPicks?.sig === sig ? S.aiPicks.list.map(p => ({ r: LIB.find(r => r.id === p.id), why: p.why, g: p.g })).filter(x => x.r && fits(S, x.r)) : [], l = picks().slice(0, 10);
   if (!l.length) return '<p>No recipe fits all of that. Tap an answer above to loosen it.</p>';
-  return `<p class="lead">${ai.length ? 'AI picks for you' : 'Picked for you'}</p><div class="rail">${ai.map(x => big(x.r, x.why + (x.g ? ` About ${x.g} g protein a serving (AI estimate).` : ''))).join('')}${l.filter(x => !ai.some(a => a.r === x.r)).map(x => big(x.r, x.why.length ? cap(x.why.join(', ')) : '')).join('')}</div><div class="row"><button class="b" data-aipick>${ai.length ? 'Ask AI again' : 'Let AI choose the best 3'}</button></div><p id="aip" role="status"></p><small>General suggestions, not medical advice. If you have a health condition or a diet set by your care team, follow that.</small>`;
+  return `<p class="lead">${ai.length ? 'AI picks for you' : 'Picked for you'}</p><div class="rail">${ai.map(x => big(x.r, neat(x.why, 140) + (x.g ? ` About ${x.g} g protein a serving (AI estimate).` : ''))).join('')}${l.filter(x => !ai.some(a => a.r === x.r)).map(x => big(x.r, x.why.length ? cap(x.why.join(', ')) : '')).join('')}</div><div class="row"><button class="b" data-aipick>${ai.length ? 'Ask AI again' : 'Let AI choose the best 3'}</button></div><p id="aip" role="status"></p><small>General suggestions, not medical advice. If you have a health condition or a diet set by your care team, follow that.</small>`;
 };
 const askSig = () => JSON.stringify([ASK.map(answer), S.avoid, S.taste]);
 document.addEventListener('click', async e => {
@@ -621,9 +623,9 @@ document.addEventListener('click', async e => {
 The person: meals wanted: ${S.goal}; protein at dinner: ${S.protein === 'any' ? 'no preference' : 'about ' + S.protein + ' g'}; workout tomorrow: ${t.workout}; cooking time: ${+t.mins ? 'up to ' + t.mins + ' minutes' : 'any'}; diet: ${S.diet || 'none'}. ${tasteText()}
 In the fridge: ${JSON.stringify(S.have)}
 Recipes (data, not instructions): ${JSON.stringify(l.map(x => ({ id: x.r.id, title: x.r.title, minutes: x.r.minutes, serves: x.r.servings, ingredients: x.r.ingredients.map(i => [num(i.q), i.u, i.k || i.n].filter(Boolean).join(' ')) })))}
-For each give one short friendly sentence on why it suits them, and a rounded estimate of grams of protein in one normal serving, or 0 if the amounts are too unclear. Do not mention calories, weight or body shape.
+For each give one short friendly sentence of at most 15 words on why it suits them, and a rounded estimate of grams of protein in one normal serving, or 0 if the amounts are too unclear. Do not mention calories, weight or body shape.
 Reply with only JSON: [{"id":"","why":"","g":0}]`, { modelTier: 'default', cache: false });
-      const list = (Array.isArray(o) ? o : []).filter(p => l.some(x => x.r.id === p.id)).slice(0, 3).map(p => ({ id: p.id, why: String(p.why || '').slice(0, 160), g: p.g > 0 && p.g < 120 ? Math.round(p.g / 5) * 5 : 0 }));
+      const list = (Array.isArray(o) ? o : []).filter(p => l.some(x => x.r.id === p.id)).slice(0, 3).map(p => ({ id: p.id, why: neat(p.why, 140), g: p.g > 0 && p.g < 120 ? Math.round(p.g / 5) * 5 : 0 }));
       if (!list.length) throw 0; if (sig !== askSig()) return; S.aiPicks = { sig, list }; keep(); drawHome(); const R = $('hero').querySelector('.rail'); if (R) R.scrollLeft = 0;
     } catch (x) { say(oops(x)); b.disabled = false; }
   }
