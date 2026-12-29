@@ -7,6 +7,8 @@
   const sb = supabase.createClient(C.url.trim().replace(/\/+$/, ''), C.key.trim());
   let me = null, started = false, left = null;
   const ok = async p => { const { data, error } = await p; if (error) throw error; return data; };
+  // Saving tries once more after a dropped connection or an expired sign-in before it tells anyone.
+  const sure = async f => { try { return await ok(f()); } catch (e) { const lapsed = /^PGRST30/.test(e?.code || ''); if (!lapsed && !/fetch|network|load failed/i.test(e?.message || '')) throw e; await new Promise(r => setTimeout(r, 900)); if (lapsed) await sb.auth.refreshSession(); return ok(f()); } };
 
   // ---------- Storage ----------
   const subs = [], refresh = kind => Promise.all(subs.filter(s => !kind || s.kind === kind).map(s => s.run()));
@@ -14,8 +16,8 @@
   const snap = (id, data) => ({ id, exists: !!data, data: () => data ? structuredClone(data) : undefined, metadata: { fromCache: false } });
   const mine = kind => { const T = () => sb.from('private_docs'), one = id => { const self = {
     get: async () => { const l = await ok(T().select('data').eq('user_id', me.id).eq('kind', kind).eq('id', id)); return snap(id, l[0]?.data); },
-    set: async data => { await ok(T().upsert({ user_id: me.id, kind, id, data })); if (kind === 'saved') refresh(kind); },
-    delete: async () => { await ok(T().delete().eq('user_id', me.id).eq('kind', kind).eq('id', id)); refresh(kind); },
+    set: async data => { await sure(() => T().upsert({ user_id: me.id, kind, id, data })); if (kind === 'saved') refresh(kind); },
+    delete: async () => { await sure(() => T().delete().eq('user_id', me.id).eq('kind', kind).eq('id', id)); refresh(kind); },
     onSnapshot: (cb, bad) => watch(kind, self.get, cb, bad) }; return self; };
     return { doc: one, onSnapshot: (cb, bad) => watch(kind, async () => ({ docs: (await ok(T().select('id,data').eq('user_id', me.id).eq('kind', kind))).map(r => snap(r.id, r.data)) }), cb, bad) }; };
   const shared = { doc: uid => ({

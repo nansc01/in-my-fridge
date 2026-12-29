@@ -1,7 +1,7 @@
 // The account sheet: picture, favourites, activity and friends. Loaded after app.js, once someone is signed in.
 (() => {
   const X = window.ACCOUNT, { sb, ok, why, conf } = X, $ = i => document.getElementById(i), A = $('ad');
-  let prof = null, friends = [], feed = [], ready = null, view = 'fav', at = null, list = [];
+  let prof = null, friends = [], feed = [], ready = null, view = 'mine', at = null, list = [];
   const uid = () => X.me.id, SAFE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
   const face = (p, cls = '') => `<span class="av ${cls}">${p?.avatar && SAFE.test(p.avatar) ? `<img src="${p.avatar}" alt="">` : esc((p?.name || '?')[0].toUpperCase())}</span>`;
   const missingSetup = e => ['PGRST202', 'PGRST205', '42P01', '42883'].includes(e?.code);
@@ -31,15 +31,18 @@
   const rows = (l, who) => l.length ? `<ul class="fl">${l.map(x => { const d = x.kind !== 'friend' && findDish(x.ref); return `<li>${icon(x.kind)}<div><span>${who ? `<b>${esc(who)}</b> ${VERB[x.kind].toLowerCase()}` : VERB[x.kind]} ${d ? `<button class="lnk" data-ref="${esc(x.ref)}">${esc(x.title)}</button>` : `<b>${esc(x.title)}</b>`}</span><small>${ago(x.at)}</small></div></li>`; }).join('')}</ul>` : '';
 
   // ---------- The sheet ----------
-  const TABS = [['fav', 'Favorites'], ['act', 'Activity'], ['friends', 'Friends'], ['set', 'Settings']];
+  const TABS = [['mine', 'Saved'], ['act', 'Activity'], ['friends', 'Friends'], ['set', 'Settings']];
   const setup = () => X.isOwner ? '<p class="warn">One step left for you as the owner: run upgrade-friends.sql once in the Supabase SQL Editor. It switches on pictures, activity and friends.</p>' : '<p>This part is not switched on yet. Check back soon.</p>';
   function draw() {
     const n = friends.filter(f => f.state === 'asks').length, p = prof || { name: X.name() || X.me.email };
     $('ab').innerHTML = `<div class="who">${ready ? `<label class="avb">${face(p, 'xl')}<input type="file" id="avf" accept="image/*" aria-label="Change your picture"><span aria-hidden="true">Edit</span></label>` : face(p, 'xl')}<div><h2 id="ah">${esc(p.name)}</h2><p class="fine">${esc(X.me.email)}</p></div></div>
 <div class="chips" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${view === k}" aria-pressed="${view === k}">${t}${k === 'friends' && n ? ` <em>${n}</em>` : ''}</button>`).join('')}</div><div id="av" class="sec" style="margin:0"></div>`;
-    ({ fav: drawFav, act: drawAct, friends: drawFriends, set: drawSet, friend: drawFriend })[view]();
+    ({ mine: drawMine, act: drawAct, friends: drawFriends, set: drawSet, friend: drawFriend })[view]();
   }
-  function drawFav() { const l = saved.filter(r => r.fav); $('av').innerHTML = l.length ? tiles(l) : '<p>No favorites yet. Open any recipe and tap the heart on its picture.</p><button class="b go" data-find>Find a recipe</button>'; }
+  function drawMine() { const f = saved.filter(r => r.fav), o = saved.filter(r => !r.fav), l = [...f, ...o];
+    if (!l.length) return void ($('av').innerHTML = '<p>Nothing saved yet. Open any recipe and tap Save, or tap the heart on its picture to make it a favorite.</p><button class="b go" data-find>Find a recipe</button>');
+    const grid = (x, from) => tiles(x).replace(/data-ar="(\d+)"/g, (m, n) => `data-ar="${+n + from}"`);
+    $('av').innerHTML = (f.length ? `<h3>Favorites</h3>${grid(f, 0)}` : '') + (o.length ? `<h3>${f.length ? 'Other saved recipes' : `${o.length} saved recipe${o.length > 1 ? 's' : ''}`}</h3>${grid(o, f.length)}` : ''); list = l; }
   async function drawAct() {
     if (ready === false) return void ($('av').innerHTML = setup());
     const show = () => { if (view === 'act') $('av').innerHTML = rows(feed) || '<p>Nothing here yet. Recipes you save, cook or share in the community show up here.</p><button class="b go" data-share>Share a recipe</button>'; };
@@ -118,11 +121,11 @@ ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved 
   // ---------- Hooks into the recipe sheet ----------
   const isFav = r => saved.some(s => idOf(s) === idOf(r) && s.fav);
   let quiet = false, cooked = new Set();
-  window.onSavedRecipe = (r, off) => { const h = $('dh'); if (h) h.setAttribute('aria-pressed', isFav(r)); if (!off && !quiet) log('saved', r.title, idOf(r)); if (A.open && view === 'fav') draw(); };
+  window.onSavedRecipe = (r, off) => { const h = $('dh'); if (h) h.setAttribute('aria-pressed', isFav(r)); if (!off && !quiet) log('saved', r.title, idOf(r)); if (A.open && view === 'mine') draw(); };
   window.onSharedRecipe = (r, had) => { if (!had) log('shared', r.title, idOf(r)); };
   window.onOpenRecipe = async r => {
     const cover = $('rd').querySelector('.cover'); cover.insertAdjacentHTML('beforeend', `<button class="heart" id="dh" aria-pressed="${isFav(r)}" aria-label="Favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.loved}"/></svg></button>`);
-    $('dh').onclick = async () => { const on = !isFav(r), was = saved.find(s => idOf(s) === idOf(r)); $('dh').disabled = true; quiet = true; await save({ ...(was || cur.r0), fav: on }); quiet = false; $('dh').disabled = false; if (isFav(r) === on) { $('dmsg').textContent = on ? 'Added to your favorites.' : 'Removed from favorites. It is still saved.'; if (on) log('loved', r.title, idOf(r)); } };
+    $('dh').onclick = async () => { const on = !isFav(r), was = saved.find(s => idOf(s) === idOf(r)); $('dh').disabled = true; quiet = true; await save({ ...(was || cur.r0), fav: on }); quiet = false; $('dh').disabled = false; if (isFav(r) === on) { $('dsay').textContent = on ? 'Added to your favorites. They are on your account page.' : 'Removed from favorites. It is still saved.'; if (on) log('loved', r.title, idOf(r)); } };
     if (!ready) return; const end = $('rd').querySelector('.sh'), k = idOf(r) + dayKey();
     end.insertAdjacentHTML('beforeend', `<div class="row"><button class="b" id="dck"${cooked.has(k) ? ' disabled' : ''}>${cooked.has(k) ? 'Marked as cooked' : 'I cooked this'}</button></div>`);
     $('dck').onclick = () => { cooked.add(k); $('dck').disabled = true; $('dck').textContent = 'Marked as cooked'; log('cooked', r.title, idOf(r)); };

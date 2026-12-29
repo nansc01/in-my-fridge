@@ -103,7 +103,7 @@ function drawRecipes() {
     $('count').textContent = LIB.length ? `${list.length} recipes, closest to your fridge first.${S.diet || S.avoid ? ' Your diet and allergies are applied.' : ''}` : 'Loading recipes…';
     const act = [S.country, S.type, S.time && `under ${S.time} min`, q && `“${q}”`].filter(Boolean);
     if (act.length && LIB.length) $('count').innerHTML = `${list.length} recipes for ${esc(act.join(', '))}. <button class="lnk" data-clr>Clear filters</button>`;
-  } else if (S.mode === 'saved') { list = saved.filter(r => !q || (r.title + (r.zh || '')).toLowerCase().includes(q)); $('count').textContent = list.length ? '' : 'Nothing saved yet. Open a recipe and tap Save.'; }
+  } else if (S.mode === 'saved') { list = saved.filter(r => !q || (r.title + (r.zh || '')).toLowerCase().includes(q)); if (q && saved.length) $('count').innerHTML = `${list.length} of your ${saved.length} saved recipe${saved.length > 1 ? 's' : ''} match “${esc(q)}”. <button class="lnk" data-clr>Show all saved</button>`; else $('count').textContent = list.length ? `${list.length} saved` : 'Nothing saved yet. Open a recipe and tap Save.'; }
   else { list = S.ideas.map(x => ({ ...x, idea: x, need: x.missing || [], ingredients: x.full?.ingredients || [] })); const T = S.taste && taste(); $('count').textContent = list.length ? T ? 'Based on: ' + [MOODS.find(m => m[0] === T.mood)[1], ...new Set([...T.home, T.homeOther, ...T.love].filter(Boolean))].join(', ') + '. Tap “Ask AI for ideas” to change it.' : '' : 'Ask AI for ideas and they show up here.'; }
   $('rl').innerHTML = list.slice(0, limit).map(card).join(''); $('morer').hidden = list.length <= limit;
 }
@@ -353,19 +353,20 @@ ${r0.id?.[0] === 'z' ? `<div class="row">${sample ? `<button class="b" data-tr>$
 <section><div class="hd"><h2>Ingredients</h2><div class="row"><button class="b" data-n="-1" aria-label="Fewer servings">−</button><b id="dn"></b><button class="b" data-n="1" aria-label="More servings">+</button></div></div><div class="gps" id="di"></div></section>
 <section class="sec"><h2>Steps</h2><ol class="stp">${r.steps.map((s, i) => { const m = s.match(/(\d+)(?:\s*(?:to|-|–|~)\s*\d+)?\s*(?:min|分钟)/); return `<li><button data-done aria-label="Mark step ${i + 1} done"></button><p>${esc(s)}</p>${m ? `<button class="t" data-t="${m[1]}">Start ${m[1]} min timer</button>` : ''}</li>`; }).join('')}</ol>${r.tip ? `<p><b>Tip:</b> ${esc(r.tip)}</p>` : ''}</section>
 <p class="fine">See how others make it on <a href="https://www.xiaohongshu.com/search_result?keyword=${kw}" target="_blank" rel="noopener">RedNote</a> or <a href="https://www.xiachufang.com/search/?keyword=${kw}" target="_blank" rel="noopener">Xiachufang</a>.</p>
-${mine ? '<div class="row"><button class="b" data-edit>Edit</button></div>' : ''}${db && (mine || owner && r.uid) && posts.some(p => p.cid === r.cid) ? '<div class="row"><button class="b" data-del>Delete from community</button></div>' : ''}</div><div class="act"><button class="b go" data-plan>Cook tomorrow</button><button class="b" id="ds">${isSaved(r) ? 'Saved' : 'Save'}</button></div>`;
+${mine ? '<div class="row"><button class="b" data-edit>Edit</button></div>' : ''}${db && (mine || owner && r.uid) && posts.some(p => p.cid === r.cid) ? '<div class="row"><button class="b" data-del>Delete from community</button></div>' : ''}</div><div class="act"><p id="dsay" role="status"></p><button class="b go" data-plan>Cook tomorrow</button><button class="b" id="ds">${isSaved(r) ? 'Saved' : 'Save'}</button></div>`;
   ingr(); if (!rd.open) rd.showModal(); rd.scrollTop = 0; window.onOpenRecipe?.(r);
 }
 const LS = 'fridge1saved';
 async function save(r, off) {
-  const id = idOf(r), x = { ...r, want: cur && idOf(cur.r) === id ? cur.n : r.servings }, m = $('dmsg'), b = $('ds'); if (b) b.disabled = true;
+  const id = idOf(r), x = { ...r, want: cur && idOf(cur.r) === id ? cur.n : r.servings }, m = $('dsay'), b = $('ds');
+  if (b) b.disabled = true; if (m) { m.className = ''; m.textContent = off ? '' : 'Saving…'; }
   try {
     if (col) { if (off) await col.doc(id).delete(); else await col.doc(id).set({ json: JSON.stringify(x), at: Date.now() }); }
     saved = saved.filter(s => idOf(s) !== id); if (!off) saved.unshift(x);
     if (!col) localStorage.setItem(LS, JSON.stringify(saved));
     S.skip = S.skip.filter(y => y !== id); change(); const n = missing(S, r).length;
-    if (b) b.textContent = off ? 'Save' : 'Saved'; if (m) m.textContent = off ? 'Removed from saved and from your shopping list.' : n ? `Saved. ${n} missing item${n > 1 ? 's' : ''} added to your shopping list.` : 'Saved. You have everything for this one.'; window.onSavedRecipe?.(x, off);
-  } catch { if (m) m.textContent = 'Could not save. Please try again.'; }
+    if (b) b.textContent = off ? 'Save' : 'Saved'; if (m) m.textContent = off ? 'Removed from your saved recipes.' : n ? `Saved. Find it in Recipes, under Saved. ${n} missing item${n > 1 ? 's' : ''} went on your shopping list.` : 'Saved. Find it in Recipes, under Saved.'; window.onSavedRecipe?.(x, off);
+  } catch { if (m) { m.textContent = off ? 'That did not go through. Check your connection and try again.' : 'Not saved. Check your connection, then tap Save again.'; m.className = 'bad'; } else toast('Not saved. Check your connection and try again.'); if (b) b.disabled = false; return false; }
   if (b) b.disabled = false;
 }
 on(rd, 'close', () => { job++; timers.clear(); });
