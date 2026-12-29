@@ -274,7 +274,24 @@ Reply with only JSON: ${SHAPE}. q is a number (0 if no amount is given).`, { mod
 
 // ---------- Recipe sheet ----------
 const rd = $('rd'), timers = new Map(), isSaved = r => saved.some(s => idOf(s) === idOf(r));
-function ingr() { $('dn').textContent = `${cur.n} serving${cur.n > 1 ? 's' : ''}`; $('di').innerHTML = cur.r.ingredients.map(i => { const o = !has(S, i) && isOpt(i), h = has(S, i) || o, a = [num(i.q * cur.n / cur.r.servings), i.u].filter(Boolean).join(' '); return `<li${h ? '' : ' class="miss"'}><span>${esc(i.n.replace(/ \(optional\)$/, ''))}</span><span>${esc(a)}${o ? ' optional' : h ? '' : ' need'}</span></li>`; }).join(''); }
+// Colour groups for a recipe's ingredients. The last three are sauces and seasonings, listed on their own.
+const GROUPS = [['Meat and seafood', 'meat'], ['Vegetables, fruit and herbs', 'veg'], ['Eggs, dairy and tofu', 'egg'], ['Rice, noodles and pantry', 'dry'], ['Water, stock and drinks', 'wet'], ['Sauces and pastes', 'sauce'], ['Oils, vinegar and cooking wine', 'oil'], ['Spices and dry seasonings', 'spice']];
+const groupOf = i => {
+  const h = i.k || i.n, n = zh(h).toLowerCase();
+  if (/chuck roast|^(肉|鸡)$/.test(n)) return 0;
+  if (/\b(water|ice|stock|broth|tea|coffee|beer|cola|soda water|juice)$|^(red |white |sparkling )?wine$|spirits|brandy|cognac|sherry|liqueur|vermouth|vodka|\brum\b|whisk|kvass/.test(n)) return 4;
+  if (/\b(lard|ghee|tallow)\b/.test(n)) return 6;
+  if (/sugar(?! snap)|baking soda|sesame seed|vanilla|^cloves?( spice)?$|chil[il]i? flake|curcuma|cocoa|gelatin/.test(n)) return 7;
+  if (/honey|syrup|salsa|tomato puree|\bjam\b|liquid smoke|condensed milk/.test(n)) return 5;
+  return isSauce(h) ? [5, 6, 5, 7][rackOf(h)] : [2, 3, 0, 1][zoneOf(h)];
+};
+const ingRow = i => { const o = !has(S, i) && isOpt(i), h = has(S, i) || o, a = [num(i.q * cur.n / cur.r.servings), i.u].filter(Boolean).join(' '); return `<li${h ? '' : ' class="miss"'}><svg viewBox="0 0 56 52" aria-hidden="true">${artOf(i.k || i.n)}</svg><span>${esc(i.n.replace(/ \(optional\)$/, ''))}</span><span>${esc(a)}${o ? ' <small>optional</small>' : h ? '' : ' <em>need</em>'}</span></li>`; };
+function ingr() {
+  $('dn').textContent = `${cur.n} serving${cur.n > 1 ? 's' : ''}`;
+  const by = GROUPS.map(() => []); for (const i of cur.r.ingredients) by[groupOf(i)].push(i);
+  const part = (a, b) => by.slice(a, b).map((l, k) => l.length ? `<section class="gp ${GROUPS[a + k][1]}"><h3>${GROUPS[a + k][0]}</h3><ul class="il">${l.map(ingRow).join('')}</ul></section>` : '').join('');
+  const food = part(0, 5), sauce = part(5, 8); $('di').innerHTML = food + (sauce ? `${food ? '<h2>Sauces and seasonings</h2>' : ''}${sauce}` : '');
+}
 function openRecipe(r0, n) {
   const r = r0.zh && !r0.ai && !r0.imported && tr[r0.id] ? { ...r0, ...tr[r0.id], translated: true } : r0; job++;
   cur = { r, r0, n: n || r.want || r.servings }; timers.clear(); const mine = r.uid && r.uid === me && posts.some(p => p.cid === r.cid);
@@ -282,7 +299,7 @@ function openRecipe(r0, n) {
   rd.innerHTML = `<div class="cover">${pic(r)}<button class="x" data-close aria-label="Close">×</button></div><div class="sh"><div><h2 id="dt" style="font-size:32px">${esc(r.title)}</h2>${r.zh ? `<p>${esc(r.zh)}</p>` : ''}<p class="fine">${esc([sub(r), r.ai && 'Written by AI', r.translated && 'Translated by AI', r.imported && 'Imported', r.by && 'Shared by ' + r.by].filter(Boolean).join(', '))}</p></div>
 ${bad.length ? `<p class="warn">Check before cooking. This may not fit what you avoid: ${esc(bad.join(', '))}</p>` : ''}<p id="dmsg" role="status"></p>
 ${r0.id?.[0] === 'z' ? `<div class="row">${sample ? `<button class="b" data-tr>${r.translated ? 'Show Chinese original' : 'Read in English'}</button>` : gtLinks(r0)}</div>` : ''}
-<section><div class="hd"><h2>Ingredients</h2><div class="row"><button class="b" data-n="-1" aria-label="Fewer servings">−</button><b id="dn"></b><button class="b" data-n="1" aria-label="More servings">+</button></div></div><ul class="il" id="di"></ul></section>
+<section><div class="hd"><h2>Ingredients</h2><div class="row"><button class="b" data-n="-1" aria-label="Fewer servings">−</button><b id="dn"></b><button class="b" data-n="1" aria-label="More servings">+</button></div></div><div class="gps" id="di"></div></section>
 <section class="sec"><h2>Steps</h2><ol class="stp">${r.steps.map((s, i) => { const m = s.match(/(\d+)(?:\s*(?:to|-|–|~)\s*\d+)?\s*(?:min|分钟)/); return `<li><button data-done aria-label="Mark step ${i + 1} done"></button><p>${esc(s)}</p>${m ? `<button class="t" data-t="${m[1]}">Start ${m[1]} min timer</button>` : ''}</li>`; }).join('')}</ol>${r.tip ? `<p><b>Tip:</b> ${esc(r.tip)}</p>` : ''}</section>
 <p class="fine">See how others make it on <a href="https://www.xiaohongshu.com/search_result?keyword=${kw}" target="_blank" rel="noopener">RedNote</a> or <a href="https://www.xiachufang.com/search/?keyword=${kw}" target="_blank" rel="noopener">Xiachufang</a>.</p>
 ${mine ? '<div class="row"><button class="b" data-edit>Edit</button></div>' : ''}${db && (mine || owner && r.uid) && posts.some(p => p.cid === r.cid) ? '<div class="row"><button class="b" data-del>Delete from community</button></div>' : ''}</div><div class="act"><button class="b go" data-plan>Cook tomorrow</button><button class="b" id="ds">${isSaved(r) ? 'Saved' : 'Save'}</button></div>`;

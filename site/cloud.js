@@ -49,6 +49,14 @@
   window.claude = { use: async n => caps[n] || null };
 
   // ---------- Sign in ----------
+  // The fridge on the sign-in page: food pops out, its eyes follow the pointer or the typing, and it looks away from passwords.
+  const stage = el('stage');
+  [['tomato', -112, -96, -10], ['cheese', 104, -112, 10], ['broccoli', -146, -28, 8], ['egg', 146, -44, -8], ['shrimp', 98, 24, 12], ['carrot', -118, 44, -14], ['lemon', 142, 66, 10], ['mushroom', -64, -142, -8], ['avocado', 56, -146, 8]].forEach(([k, x, y, r], n) => stage.insertAdjacentHTML('beforeend', `<div class="fd" style="--x:${x}px;--y:${y}px;--r:${r}deg;--n:${n}"><svg viewBox="0 0 56 52">${artOf(k)}</svg></div>`));
+  const look = (x, y) => { const b = stage.querySelector('.fxt').getBoundingClientRect(), a = Math.atan2(y - b.top - b.height / 2, x - b.left - b.width / 2); stage.style.setProperty('--ex', Math.cos(a) * 4 + 'px'); stage.style.setProperty('--ey', Math.sin(a) * 5 + 'px'); };
+  gate.addEventListener('pointermove', e => look(e.clientX, e.clientY));
+  gate.addEventListener('focusin', e => { stage.classList.toggle('shy', e.target.type === 'password'); const b = e.target.getBoundingClientRect(); look(b.left + b.width / 2, b.top); });
+  gate.addEventListener('focusout', () => stage.classList.remove('shy'));
+  gate.addEventListener('input', e => { const b = e.target.getBoundingClientRect(); look(b.left + Math.min(b.width, 20 + e.target.value.length * 9), b.top); });
   const KEYS = ['fridge1', 'fridge1tr', 'fridge1saved'], WHO = 'fridge-user';
   const forget = () => { try { for (const k of [...KEYS, WHO]) localStorage.removeItem(k); } catch {} };
   const nameOf = () => (me.user_metadata?.name || '').slice(0, 40);
