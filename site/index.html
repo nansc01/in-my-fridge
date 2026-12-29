@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Cook from what is already in your fridge."><meta name="robots" content="noindex"><meta name="theme-color" content="#35132f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>What's in my fridge</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gloock&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#190a17);--ink:light-dark(#2a0f26,#fbeaf3);--deep:#35132f;--card:light-dark(#f7edf3,#2e1629);--line:light-dark(#35132f26,#fbeaf32e);--hot:light-dark(#d23f16,#ff8a5c);--on:light-dark(#fff,#2a0f26);--mute:light-dark(#6d4d67,#cdaec4);--ice:light-dark(#eaf5fa,#22343d);--sun:#ffc94d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"PingFang SC","Noto Sans SC",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+h1,h2,.d{font-family:Gloock,"Songti SC","Noto Serif SC",Georgia,serif;font-weight:400;line-height:1.1;margin:0}h1{font-size:clamp(34px,8vw,52px)}h2{font-size:25px}h3{margin:0;font-size:17px;line-height:1.25}p{margin:0}
+.w{max-width:1120px;margin:auto;padding:22px max(18px,env(safe-area-inset-left,0px))}[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+.b,.in{min-height:48px;border-radius:16px;padding:10px 18px;background:var(--card);font-weight:700;width:auto}.in{font-weight:400;width:100%;border:1.5px solid transparent}.in::placeholder{color:var(--mute)}.go{background:var(--hot);color:var(--on)}.b:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.fine{font-size:14px;color:var(--mute)}label.f{display:grid;gap:6px;font-weight:600;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#gate{min-height:100dvh;background:var(--deep);color:#fff;margin-bottom:calc(-84px - env(safe-area-inset-bottom,0px))}#gate .w{max-width:460px;display:grid;gap:22px;padding-top:max(44px,env(safe-area-inset-top,0px));padding-bottom:44px}
+#gform{background:#fff;color:#2a0f26;border-radius:24px;padding:22px 20px;display:grid;gap:14px}#gform .in{background:#f7edf3}#gform .in::placeholder{color:#6d4d67}#gform small{color:#6d4d67;font-size:14px;font-weight:400}#gform .go{background:#d23f16;color:#fff}#gform .lnk{color:#b5330f;justify-self:start;padding:0}#gmsg{font-weight:600}
+#acct{position:absolute;z-index:5;right:18px;top:max(20px,env(safe-area-inset-top,0px));width:44px;height:44px;border-radius:50%;background:var(--sun);color:#2a0f26;font-weight:700;font-size:18px}.hero .w>:first-child,.top h1{padding-right:56px}
+html.noai :is([data-ai],[data-imp],[data-aipick],[data-own],[data-m=ai],.needai,#aip){display:none!important}
+@media(min-width:1120px){#acct{right:calc(50% - 542px)}}
+</style>
+<section id="gate" hidden><div class="w"><h1>What's in my fridge</h1><p>Add what you have at home and get dishes you can cook, plan tomorrow's dinner, and swap recipes with friends.</p>
+<form id="gform"><h2 id="gh">Create your account</h2>
+<label class="f" id="gnl">Your name<input class="in" id="gn" maxlength="40" autocomplete="name"><small>Shown on recipes you share</small></label>
+<label class="f" id="gel">Email<input class="in" id="ge" type="email" autocomplete="email"></label>
+<label class="f" id="gpl">Password<input class="in" id="gp" type="password" maxlength="72"><small id="gtip">At least 8 characters</small></label>
+<button class="b go" id="gb">Create account</button><p id="gmsg" role="status"></p>
+<button class="lnk" type="button" id="gforgot" hidden>Forgot password</button><button class="lnk" type="button" id="gswap">I already have an account</button>
+<small id="gpriv">Other members can't see your fridge, plans or saved recipes. The person who runs this site can access the database. Recipes you share are visible to all members. <span class="needai">Text and photos you send to AI are processed by Anthropic's Claude.</span></small></form>
+<p id="gnote"></p></div></section>
+<div id="app" hidden><button id="acct" hidden aria-label="Your account"></button>
+<main>
+<style>
+.hero{background:var(--deep);color:#fff}.hero .w{padding-top:max(26px,env(safe-area-inset-top,0px));display:grid;gap:18px}.hero .in{background:#fff;color:#2a0f26}.hero .in::placeholder{color:#6d4d67}
+.hero .b:not(.go){background:#ffffff24}p:empty{display:none}#fmsg{margin-bottom:14px}.srch{display:flex;gap:8px}.srch .in{flex:1}
+.rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:2px 18px 8px;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}.rail>*{flex:none;scroll-snap-align:start;scroll-margin-left:18px}
+.big{position:relative;width:min(76vw,300px);height:340px;border-radius:26px;overflow:hidden;background:#5a2650;color:#fff;text-align:left}
+.big img,.big .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.big::after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#1d0818e6 65%)}
+.big>span:not(.ph){position:absolute;z-index:1;left:18px;right:18px;bottom:16px;display:grid;gap:3px}.big .d{font-size:25px}.big small{font-size:14px}
+.ph{display:grid;place-items:center}.ph svg{width:46%;max-height:60%}
+.sec{display:grid;gap:14px;margin-bottom:34px}.hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.hd button{color:var(--hot);font-weight:700;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,210px),1fr));gap:20px 14px}
+.c{text-align:left;display:grid;gap:4px;align-content:start}.c .im{aspect-ratio:4/3;border-radius:18px;overflow:hidden;margin-bottom:5px;display:block}.c img{width:100%;height:100%;object-fit:cover;display:block}.c .ph{height:100%}.c small{font-size:13px;color:var(--mute)}.c .ok{color:var(--hot);font-weight:700}.rail .c{width:168px}
+.tile{display:flex;gap:8px;flex-wrap:wrap}.tile button{background:var(--card);border-radius:16px;min-height:48px;padding:8px 16px;font-weight:700}.tile small{font-weight:400;color:var(--mute)}
+.tl{list-style:none;margin:0;padding:0;display:grid;gap:12px}.tl li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px}.tl button{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--sun);margin-top:2px}.tl .done button{background:var(--sun)}.tl .done b{text-decoration:line-through;opacity:.7}.tl b{display:block}.tl small{font-size:14px;opacity:.85}
+.ask{background:#fff;color:#2a0f26;border-radius:24px;padding:20px 18px 16px;display:grid;gap:14px}.ask .d{font-size:25px}.ask small{color:#6d4d67;font-size:14px}.opts{display:flex;flex-wrap:wrap;gap:9px}.opts button{min-height:48px;border-radius:24px;padding:10px 18px;background:#f7edf3;font-weight:700}.opts button[aria-pressed=true],.opts button:active{background:var(--sun)}
+.big .ph{place-items:start center;padding-top:34px}.big .ok{color:#b9e88f}.big .mis b{font-weight:700}.sum{display:flex;flex-wrap:wrap;gap:8px}.sum button{min-height:44px;border-radius:22px;padding:8px 14px;background:#ffffff24;font-weight:600;font-size:14px}.lead{font-weight:700;font-size:18px}.big .why{color:var(--sun);font-weight:600}.hero small{line-height:1.4}
+</style>
+<div id="v-home">
+<section class="hero"><div class="w" id="hero"></div></section>
+<div class="w"><section class="sec"><div class="hd"><h2>Cook from your fridge now</h2><button data-go="recipes">See all</button></div><div class="rail" id="now"></div></section>
+<section class="sec"><h2>Chinese home cooking</h2><div class="rail" id="cn"></div></section>
+<section class="sec"><h2>Cook by country</h2><div class="tile" id="ctry"></div></section>
+<section class="sec needai"><h2>Bring a recipe from RedNote or Xiachufang</h2><p>Paste the text or add screenshots, and it becomes a clean recipe in your saved list, checked against your fridge.</p><div class="row"><button class="b go" data-imp>Import a recipe</button></div></section></div>
+</div>
+
+<style>
+.page .top{background:var(--deep);color:#fff}.page .top .w{padding-top:max(26px,env(safe-area-inset-top,0px));display:grid;gap:14px}.top .in{background:#fff;color:#2a0f26}
+.fg{display:grid;gap:26px}.unit{display:grid;grid-template-columns:clamp(20px,6vw,60px) minmax(0,1fr) clamp(20px,6vw,60px);width:100%;max-width:560px;margin:auto;padding-bottom:16px}
+.door{background:linear-gradient(90deg,#9c2a0a,#e0532a 22%,#dcebf1 23%,#f4fafc);margin:-2px 0 190px;clip-path:polygon(0 0,100% 16px,100% calc(100% - 4px),0 100%);display:grid;grid-template-rows:repeat(4,1fr);padding:34px 0 18px 26%}.door.r{transform:scaleX(-1)}.door i{align-self:end;height:42%;border:solid #8fb4c2;border-width:3px 0 5px;background:#c5dde7}
+.body{background:linear-gradient(90deg,#b13a14,#e0532a 12%,#e0532a 88%,#b13a14);border-radius:26px 26px 14px 14px;padding:14px 12px 0;position:relative}.body::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:12px;background:linear-gradient(90deg,transparent 8%,var(--deep) 8% 18%,transparent 18% 82%,var(--deep) 82% 92%,transparent 92%)}
+#shelf{border-radius:14px 14px 6px 6px;overflow:hidden;background:var(--ice)}#shelf::before{content:"";display:block;height:12px;width:46%;margin:0 auto;border-radius:0 0 10px 10px;background:#fffbe0;box-shadow:0 6px 26px 12px light-dark(#fff8c8,#fff8c833)}
+.body section{padding:8px 0 0}:is(.body,.cab) h3{font-size:14px;padding:0 14px;opacity:.85}
+:is(.body,.cab) ul{list-style:none;margin:0;padding:0 10px;min-height:104px;display:flex;flex-wrap:wrap;gap:0 8px;background:repeating-linear-gradient(transparent 0 57px,#7fb3c6 57px 62px,#7fb3c640 62px 68px,transparent 68px 108px)}
+:is(.body,.cab) li{height:108px;display:grid;grid-template-rows:58px 44px;justify-items:center;max-width:100%}:is(.body,.cab) li>svg{width:58px;height:54px;align-self:end;display:block}
+.tag{display:flex;align-items:center;max-width:100%;height:36px;margin-top:2px;background:#fff;color:#2a0f26;border-radius:11px}.tag button{height:44px;font-weight:700;font-size:14px}.tag button:first-child{padding-left:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag [data-out]{flex:none;width:36px;display:grid;place-items:center;color:#a3300d}.tag [data-out] svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#shelf .z3{margin:4px 8px 8px;border:3px solid #7fb3c6;border-radius:8px 8px 14px 14px;background:light-dark(#d8efca,#2f4a2c)}
+.fz{margin:12px -12px 0;border-top:5px solid #7d2408;padding:14px 12px 16px}.fz::before{content:"";display:block;width:62%;height:12px;margin:0 auto 12px;border-radius:9px;background:linear-gradient(#fff,#b9c3c7);box-shadow:0 5px 0 #8f2c0d}.fz h3{color:#fff;opacity:1}.fz section{padding:0}.fz ul{border-radius:10px;margin-top:6px;background-color:light-dark(#d4e9f5,#1c3947)}
+.kit{display:grid;gap:14px;align-content:start}.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:24px;height:24px;accent-color:var(--hot);flex:none}
+.pic input{position:absolute;opacity:0;width:1px;height:1px}.pic{position:relative;display:inline-flex;align-items:center;cursor:pointer}.pic:focus-within{outline:3px solid var(--hot)}
+.set{display:grid;gap:12px;background:var(--card);border-radius:22px;padding:18px}.set .in{background:var(--bg)}.set h2{font-size:22px}
+.cab{background:linear-gradient(90deg,#6d4122,#9a6237 8%,#9a6237 92%,#6d4122);border-radius:20px 20px 10px 10px;padding:14px 14px 18px;box-shadow:0 8px 0 #57321a}.cab section{background:light-dark(#fff3dc,#33231a);padding-top:10px}.cab section:first-child{border-radius:10px 10px 0 0}.cab ul{background:repeating-linear-gradient(transparent 0 57px,#9a6237 57px 64px,#6d412255 64px 69px,transparent 69px 108px)}
+.quick{display:grid;gap:10px;margin-top:28px}.quick h3{font-size:16px;margin-top:6px}.quick .opts{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:max-content;gap:9px;overflow-x:auto;margin:0 -18px;padding:2px 18px 6px}.quick .opts button{min-height:46px;padding:8px 15px;background:var(--card);font-weight:600}.quick .opts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.quick small{font-weight:400;opacity:.8}@media(min-width:700px){.quick .opts{display:flex;flex-wrap:wrap;margin:0;padding:0}}
+#fmk{display:grid;gap:4px}.mk{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;text-align:left;height:84px;border-bottom:1px solid var(--line)}.mk .im{height:66px;border-radius:14px;overflow:hidden}.mk img{width:100%;height:100%;object-fit:cover;display:block}.mk .ph{height:100%}.mk .tx{display:grid;gap:1px}.mk h3,.mk small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mk h3{font-size:16px}.mk small{font-size:14px;color:var(--mute)}.mk .ok{color:var(--hot);font-weight:700}.mk .mis b{color:var(--ink)}
+@media(min-width:700px){.fg{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:start}.unit{max-width:none;grid-template-columns:clamp(16px,2.6vw,44px) minmax(0,1fr) clamp(16px,2.600vw,44px)}}
+</style>
+<div id="v-fridge" class="page" hidden><section class="top"><div class="w"><h1 id="ftitle">Your fridge</h1><div class="chips" role="group" aria-label="Fridge or sauces"><button id="rf">Fridge</button><button id="rs">Sauces</button></div>
+<form class="srch" id="f"><input class="in" id="ing" aria-label="Add ingredients" placeholder="chicken, rice, 番茄" autocomplete="off"><button class="b go">Add</button></form>
+<div class="row"><button class="b lite" id="picL" hidden>Add from photos</button></div><p id="fsay" role="status"></p></div></section>
+<div class="w fg"><div id="unitw"><div class="unit"><div class="door" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="body"><div id="shelf"></div><div class="fz" id="fz"></div></div><div class="door r" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+</div><div id="cabw" hidden><div class="cab" id="cab"></div><div class="quick" id="quick"></div></div><div class="kit"><div class="row"><button class="b" id="clr">Empty fridge</button><button class="b" id="undo" hidden>Undo</button></div><p class="fine" id="fhint"></p>
+<div class="set"><h2>Your kitchen</h2>
+<label class="f">Diet<select class="in" id="diet"><option value="">No restriction</option><option value="vegetarian">Vegetarian</option><option value="vegan">Vegan</option><option value="gluten">Gluten-free</option><option value="dairy">Dairy-free</option></select></label>
+<label class="f">Allergies or foods to avoid<input class="in" id="avoid" placeholder="peanuts, shrimp, 芝麻" autocomplete="off"></label>
+<label class="chk"><input type="checkbox" id="base">I have oil, salt, pepper, sugar, flour and dried spices</label></div>
+<div class="hd"><h2>What you can make</h2><button data-go="recipes">See all</button></div>
+<div id="fmk"></div><button class="b go" data-ai>Ask AI what to cook</button></div></div></div>
+
+<style>
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:2px 18px;scrollbar-width:none}.chips button{flex:none;min-height:44px;border-radius:22px;padding:8px 16px;background:var(--card);font-weight:600}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.top .chips button{background:#ffffff1f;color:#fff}.top .chips button[aria-pressed=true]{background:var(--sun);color:#2a0f26}
+.flt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+</style>
+<div id="v-recipes" class="page" hidden><section class="top"><div class="w"><h1>Recipes</h1>
+<input class="in" id="q" type="search" aria-label="Search recipes" placeholder="Search dish or ingredient, 中文 too" autocomplete="off">
+<div class="chips" id="mode"><button data-m="all">All</button><button data-m="saved">Saved</button><button data-m="ai">AI ideas</button></div></div></section>
+<div class="w"><div id="lf"><div class="chips" id="types" role="group" aria-label="Type"></div><br><div class="flt"><select class="in" id="country" aria-label="Country"></select><select class="in" id="time" aria-label="Time"><option value="0">Any time</option><option value="20">Under 20 min</option><option value="30">Under 30 min</option><option value="60">Under 1 hour</option></select></div></div>
+<p class="fine" id="count" role="status"></p><br><div class="grid" id="rl"></div><br><div class="row"><button class="b" id="morer">Show more</button><button class="b go" id="ask" data-ai>Ask AI for ideas</button><button class="b" data-imp>Import a recipe</button></div></div></div>
+
+<style>
+#share{display:grid;grid-template-columns:1fr 1fr;gap:14px;background:var(--card);border-radius:22px;padding:18px;margin-bottom:24px}#share h2,#share .wide{grid-column:1/-1}#share .in{background:var(--bg)}textarea.in{min-height:160px;resize:vertical}
+</style>
+<div id="v-community" class="page" hidden><section class="top"><div class="w"><h1>Community</h1><p>Save a recipe and what's missing goes straight on your shopping list.</p><div class="row"><button class="b go" id="newr">Share a recipe</button></div></div></section>
+<div class="w"><p id="fmsg" role="status"></p>
+<form id="share" hidden><h2>Your recipe</h2><label class="f wide">Name of the dish<input class="in" id="fn" required maxlength="80"></label><label class="f wide">Your name, as others will see it<input class="in" id="fby" maxlength="40" placeholder="A home cook"></label>
+<label class="f">Country<select class="in" id="fc"></select></label><label class="f">Type<select class="in" id="ft"></select></label><label class="f">Minutes<input class="in" id="fm" type="number" min="1" max="2880" required></label><label class="f">Servings<input class="in" id="fs" type="number" min="1" max="50" required></label>
+<label class="f wide">Ingredients, one per line<textarea class="in" id="fi" required maxlength="4000" placeholder="200 g rice&#10;2 eggs"></textarea></label><label class="f wide">Steps, one per line<textarea class="in" id="fst" required maxlength="8000"></textarea></label>
+<p class="wide fine">Share your own recipe in your own words. Everyone who can open this app will see it.</p><div class="row wide"><button class="b go" id="fgo">Share recipe</button><button class="b" type="button" id="fx">Discard</button></div></form>
+<input class="in" id="cq" type="search" aria-label="Search shared recipes" placeholder="Search dish or ingredient"><br><br><div class="flt"><select class="in" id="cc" aria-label="Country"></select><select class="in" id="ct" aria-label="Type"></select></div><div class="grid" id="cl"></div></div></div>
+
+<style>
+#sl{list-style:none;margin:0;padding:0}#sl li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}#sl li>p{grid-column:1/-1}#sl li>button{width:30px;height:30px;margin:4px;border-radius:50%;border:2.5px solid var(--hot)}
+.shop{display:grid;gap:34px}.shop h2{margin-bottom:10px}.store{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:18px}.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--hot)}.store .bar,.store span{grid-column:1/-1}.store span{font-size:14px}main a,dialog a{color:inherit}
+@media(min-width:820px){.shop{grid-template-columns:1.4fr 1fr;gap:50px}}
+</style>
+<div id="v-list" class="page" hidden><section class="top"><div class="w"><h1>Shopping list</h1><div id="planw"><p>Tap a recipe to leave it out or put it back.</p><br><div class="chips" id="plan"></div></div></div></section>
+<div class="w shop"><section><h2>What you need</h2><ul id="sl"></ul><br><button class="b" id="copy">Copy list</button></section>
+<section class="needai"><h2>Where to buy it</h2><form class="srch" id="pf"><input class="in" id="place" aria-label="ZIP code or city" placeholder="ZIP code or city" autocomplete="off"><button class="b go" id="pgo">Estimate</button></form><p id="pmsg" role="status"></p><div id="st"></div><p class="fine" id="src"></p><br><p class="fine">Your area and list are sent to AI and web search when you ask for prices.</p></section></div></div>
+<div class="w"><p class="fine">Library, AI and community recipes aren't kitchen-tested, and allergy filters can miss hidden ingredients. Check labels, and cook poultry to 165°F (74°C), ground meat to 160°F (71°C) and fish to 145°F (63°C). Library: <a href="https://github.com/Anduin2017/HowToCook">HowToCook</a> and <a href="https://github.com/ronaldl29/public-domain-recipes">Public Domain Recipes</a>.</p></div>
+</main>
+
+<style>
+.tips{margin:0;padding-left:20px}.ths{display:flex;gap:10px;flex-wrap:wrap}.ths:empty{display:none}.ths button{position:relative;width:76px;height:76px;border-radius:14px;overflow:hidden}.ths img{width:100%;height:100%;object-fit:cover}.ths b{position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--deep);color:#fff;line-height:21px}
+.fr{display:grid;grid-template-columns:28px 44px minmax(0,1fr);gap:10px;align-items:center}.fr>input{width:24px;height:24px;accent-color:var(--hot)}.fr svg{width:44px;height:41px}
+.tq .opts button{min-height:44px;padding:8px 15px;background:var(--card);font-weight:600}.tq .opts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.tq{gap:10px;margin:0 0 6px}.tq [data-g=home],.tq [data-g=love]{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;margin:0 -20px;padding:2px 20px 6px}@media(min-width:760px){.tq [data-g=home],.tq [data-g=love]{display:flex;overflow:visible}}.act2{position:sticky;bottom:0;background:var(--bg);padding:10px 0 4px}.act2 .b{width:100%}
+.lnk{color:var(--hot);font-weight:700;text-decoration:underline;min-height:44px;padding:0 6px}
+.c .mis b{color:var(--ink)}
+.lite{background:#ffffff24;color:#fff}
+.dish{width:100%;height:100%;display:block}.big .dish{position:absolute;inset:0}
+#toast{position:fixed;z-index:10;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:16px;padding:4px 8px 4px 18px;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 32px)}#toast button{min-height:44px;padding:0 12px;font-weight:700;text-decoration:underline}nav{position:fixed;z-index:9;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}nav div{max-width:620px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav button{min-height:64px;display:grid;place-items:center;align-content:center;gap:3px;font-size:13px;font-weight:600;color:var(--mute);position:relative}nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}nav button[aria-pressed=true]{color:var(--hot)}
+nav em{position:absolute;top:6px;left:calc(50% + 8px);background:var(--hot);color:var(--on);border-radius:10px;font:700 13px/18px Figtree,sans-serif;padding:0 6px}
+</style>
+<div id="toast" role="status" hidden><span></span><button id="tundo">Undo</button></div>
+<nav aria-label="Sections"><div>
+<button id="n-home"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Plan</button>
+<button id="n-fridge"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M6 14h12M9 6v4M9 17v2"/></svg>Fridge</button>
+<button id="n-recipes"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0zM9 4c-1 1 1 2 0 4M14 4c-1 1 1 2 0 4"/></svg>Recipes</button>
+<button id="n-community"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.500 6"/></svg>Community</button>
+<button id="n-list"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0"/></svg>List<em id="badge" hidden></em></button>
+</div></nav>
+
+<style>
+dialog{border:0;padding:0;margin:auto auto 0;width:min(720px,100%);max-width:100%;max-height:94dvh;border-radius:28px 28px 0 0;background:var(--bg);color:var(--ink);overscroll-behavior:contain}dialog::backdrop{background:#1d0818a8}@media(min-width:760px){dialog{margin:auto;border-radius:28px}}
+.sh{padding:22px 20px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:18px}.cover{height:min(44vw,290px);min-height:170px;position:relative}.cover img{width:100%;height:100%;object-fit:cover}.cover .ph{height:100%}.x{position:absolute;right:14px;top:14px;width:44px;height:44px;border-radius:50%;background:var(--deep);color:#fff;font-size:22px;z-index:2}.sh .hd{align-items:center}.hd .x{position:static;flex:none}.hd button.x{color:#fff}
+#rd .act{position:sticky;bottom:0;background:var(--bg);display:grid;grid-template-columns:1.4fr 1fr;gap:10px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.il{list-style:none;margin:0;padding:0}.il li{padding:9px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:14px}.il .miss{color:var(--hot);font-weight:700}
+.stp{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:18px}.stp li{counter-increment:s;display:grid;grid-template-columns:42px minmax(0,1fr);gap:4px 12px}.stp li>button:first-child{width:38px;height:38px;border-radius:50%;background:var(--card);font-weight:700}.stp li>button:first-child::before{content:counter(s)}.stp .done p{opacity:.45;text-decoration:line-through}.stp .t{grid-column:2;justify-self:start;min-height:44px;color:var(--hot);font-weight:700}
+.warn{background:var(--hot);color:var(--on);padding:12px 16px;border-radius:14px;font-weight:700}.rem{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px 12px;background:var(--card);border-radius:18px;padding:14px}.rem>[type=checkbox]{width:24px;height:24px;accent-color:var(--hot)}.rem .in{grid-column:2;background:var(--bg)}
+</style>
+<style>
+#sg{position:absolute;z-index:8;list-style:none;margin:0;padding:6px;background:var(--bg);color:var(--ink);border-radius:18px;box-shadow:0 10px 34px #1d081855,0 0 0 1px var(--line)}#sg li{min-height:46px;padding:9px 14px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:14px;cursor:pointer}#sg li[aria-selected=true],#sg li:hover{background:var(--card)}#sg b{font-weight:600}#sg span{font-size:14px;color:var(--mute);text-align:right}
+</style><ul id="sg" role="listbox" aria-label="Suggestions" hidden></ul>
+<dialog id="rd" aria-labelledby="dt"></dialog><dialog id="pd" aria-labelledby="pt"></dialog><dialog id="md" aria-labelledby="mt"></dialog>
+</div>
+<dialog id="ad" aria-labelledby="ah"><div class="sh"><div class="hd"><h2 id="ah">Your account</h2><button class="x" data-close aria-label="Close">×</button></div><p id="ae"></p>
+<form id="af"><label class="f">Your name, as others will see it<input class="in" id="an" maxlength="40" required></label><br><button class="b go">Save name</button></form>
+<p id="ai"></p><p id="am" role="status"></p><div class="row"><button class="b" id="aout">Sign out</button><button class="b" id="adel">Delete my account</button></div><p class="fine">Deleting removes your fridge, plans, saved recipes and everything you shared.</p></div></dialog>
+<script src="words.js"></script><script src="logic.js"></script><script src="dish.js"></script><script src="supabase.js"></script><script src="config.js"></script><script src="cloud.js"></script>
+</body></html>

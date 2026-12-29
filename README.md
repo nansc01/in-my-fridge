@@ -1,0 +1,11 @@
+# What's in my fridge
+
+A mobile cooking app: enter what you have, get matching recipes, plan dinner, and share recipes with friends.
+
+- `site/` is the whole website, plain HTML and JavaScript with no build step. Netlify serves this folder.
+- `site/config.js` holds the Supabase address and publishable key. Both are safe to be public. Never add a secret key.
+- `setup.sql` creates the database tables and access rules in Supabase.
+- `ai-function.ts` is the optional Supabase Edge Function for the AI features.
+- `SETUP.md` has the setup steps.
+
+Recipes come from [HowToCook](https://github.com/Anduin2017/HowToCook) and [Public Domain Recipes](https://github.com/ronaldl29/public-domain-recipes), plus original ones.
