@@ -16,6 +16,14 @@ Recipes come from [HowToCook](https://github.com/Anduin2017/HowToCook) and [Publ
 2. The owner reviews it and picks **Create a merge commit**, so the commit on `main` is theirs.
 3. Netlify builds `main` and publishes the `site/` folder. Accounts and saved data live in Supabase and are not affected.
 
+## Adding recipes
+1. Write them in `content/new.txt` (format at the top of `content/add.py`).
+2. `python3 content/add.py --check` lists duplicates, missing temperatures and unknown foods. Fix anything that is not a WARN.
+3. `python3 content/add.py` adds them to the site and moves them to `content/quick.txt`.
+4. `node content/check.js YYYY-MM-DD` shows how the diet and allergy filter reads the new ones.
+
+Recipes added in the last three weeks appear under the New button on the Recipes tab.
+
 ## Recipe sources
 - HowToCook (Unlicense), some steps translated and shortened
 - Public Domain Recipes (Unlicense)

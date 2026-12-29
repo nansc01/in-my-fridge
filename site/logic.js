@@ -53,11 +53,12 @@ const breaks = (S, name) => {
     if (g === 'seafood') return inGroup('fish', n) || inGroup('shellfish', n);
     if (g && inGroup(g, n)) return true;
     const raw = t => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).map(single).join(' '), all = [norm(n), norm(name), kindOf(name), kindOf(core(name))], own = raw(a.replace(/\b(no|allerg(y|ic)|to|free|intolerant|products?)\b|-/gi, ' '));
-    return all.some(t => t.includes(k) || t.includes(kindOf(k)) || own && t.includes(own));
+    // Avoiding egg must not hide eggplant.
+    return (k === 'egg' ? all.map(t => t.replace(/egg ?plants?/g, '')) : all).some(t => t.includes(k) || t.includes(kindOf(k)) || own && t.includes(own));
   });
 };
 // Library records are compact. This opens one up into the shape the rest of the app uses.
-const expand = r => ({ id: r.id, title: r.t, zh: r.z || '', country: r.c, type: r.y, minutes: r.m, servings: r.s, pic: r.h ? r.id : '', steps: r.p, also: r.x || [], orig: r.o, mins: r.v, prot: r.g || 0, raw: !!r.w,
+const expand = r => ({ id: r.id, title: r.t, zh: r.z || '', country: r.c, type: r.y, minutes: r.m, servings: r.s, pic: r.h ? r.id : '', steps: r.p, also: r.x || [], orig: r.o, mins: r.v, prot: r.g || 0, raw: !!r.w, added: r.a || '',
   ingredients: r.i.map(i => typeof i[0] === 'string' ? { ...parseIng(i[0]), k: i[1] || core(parseIng(i[0]).n), unk: !!i[2] } : { q: i[0], u: i[1], n: i[2], k: i[3], unk: !!i[4] }) });
 // With a diet or allergy set, a recipe with an ingredient the app does not recognise is hidden rather than risked.
 let fitSig = '', fitMap = new Map();

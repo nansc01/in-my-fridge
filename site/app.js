@@ -99,16 +99,18 @@ function drawMake(force) {
   box.innerHTML = top.map(x => mkRow(x.r)).join('') || `<p>${LIB.length ? 'Add a few ingredients to see what you can make.' : 'Loading recipes…'}</p>`;
 }
 let mkT = 0; on(window, 'resize', () => { clearTimeout(mkT); mkT = setTimeout(() => { if (S.view === 'fridge') drawMake(); }, 150); });
+// Recipes added in the last three weeks get their own button on the Recipes tab.
+const isNew = r => r.added && Date.now() - new Date(r.added + 'T12:00') < 21 * 864e5;
 function drawRecipes() {
   for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.m === S.mode);
   $('lf').hidden = S.mode !== 'all'; let list;
   if (S.mode === 'all') {
-    const f = { country: S.country, time: S.time, q: zhq(q) }, all = rank(S, LIB, f), n = {}; for (const x of all) n[x.r.type] = (n[x.r.type] || 0) + 1;
-    $('types').innerHTML = ['', ...TYPES].map(t => `<button data-ty="${t}" aria-pressed="${S.type === t}">${t || 'All types'} ${t ? n[t] || 0 : all.length}</button>`).join('');
-    list = all.filter(x => !S.type || x.r.type === S.type).map(x => x.r);
+    const f = { country: S.country, time: S.time, q: zhq(q) }, all = rank(S, LIB, f), n = {}; for (const x of all) n[x.r.type] = (n[x.r.type] || 0) + 1; n.New = all.filter(x => isNew(x.r)).length; if (S.type === 'New' && !LIB.some(isNew)) S.type = '';
+    $('types').innerHTML = ['', ...(LIB.some(isNew) ? ['New'] : []), ...TYPES].map(t => `<button data-ty="${t}" aria-pressed="${S.type === t}">${t || 'All types'} ${t ? n[t] || 0 : all.length}</button>`).join('');
+    list = all.filter(x => !S.type || (S.type === 'New' ? isNew(x.r) : x.r.type === S.type)).map(x => x.r);
     $('count').textContent = LIB.length ? `${list.length} recipes, closest to your fridge first.${S.diet || S.avoid ? ' Your diet and allergies are applied.' : ''}` : 'Loading recipes…';
-    const act = [S.country, S.type, S.time && `under ${S.time} min`, q && `“${q}”`].filter(Boolean);
-    if (act.length && LIB.length) $('count').innerHTML = `${list.length} recipes for ${esc(act.join(', '))}. <button class="lnk" data-clr>Clear filters</button>`;
+    const act = [S.country, S.type !== 'New' && S.type, S.time && `under ${S.time} min`, q && `“${q}”`].filter(Boolean);
+    if ((act.length || S.type) && LIB.length) $('count').innerHTML = `${list.length} ${S.type === 'New' ? 'new ' : ''}recipes${act.length ? ' for ' + esc(act.join(', ')) : ' added in the last three weeks'}. <button class="lnk" data-clr>Clear filters</button>`;
   } else if (S.mode === 'saved') { list = saved.filter(r => !q || (r.title + (r.zh || '')).toLowerCase().includes(q)); if (q && saved.length) $('count').innerHTML = `${list.length} of your ${saved.length} saved recipe${saved.length > 1 ? 's' : ''} match “${esc(q)}”. <button class="lnk" data-clr>Show all saved</button>`; else $('count').textContent = list.length ? `${list.length} saved` : 'Nothing saved yet. Open a recipe and tap Save.'; }
   else { list = S.ideas.map(x => ({ ...x, idea: x, need: x.missing || [], ingredients: x.full?.ingredients || [] })); const T = S.taste && taste(); $('count').textContent = list.length ? T ? 'Based on: ' + [MOODS.find(m => m[0] === T.mood)[1], ...new Set([...T.home, T.homeOther, ...T.love].filter(Boolean))].join(', ') + '. Tap “Ask AI for ideas” to change it.' : '' : 'Ask AI for ideas and they show up here.'; }
   $('rl').innerHTML = list.slice(0, limit).map(card).join(''); $('morer').hidden = list.length <= limit;

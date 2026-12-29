@@ -57,10 +57,10 @@ for r in base:
 B=[b for b in open(C+'quick.txt').read().strip().split('\n')]; n=0
 U='g|kg|ml|l|tbsp|tsp|cups?|cans?|cloves?|bunch|handful|piece|sprig|head|stalks?'
 for k in range(0,len(B),3):
-    c,t,y,m,s=B[k].split('|'); I=[]
+    c,t,y,m,s,*day=B[k].split('|'); I=[]
     for a in B[k+1].split(';'):
         a,_,key=a.partition('='); q=re.match(rf'([\d.]+)\s+(?:({U})\s+)?(.+)',a); I.append([float(q[1]) if '.' in q[1] else int(q[1]),q[2] or '',q[3],key or q[3]])
-    n+=1; out.append(dict(id=f'n{n}',t=t,c=c,y=y,m=int(m),s=int(s),i=I,p=B[k+2].split('|')))
+    n+=1; out.append(dict(id=f'n{n}',t=t,c=c,y=y,m=int(m),s=int(s),i=I,p=B[k+2].split('|'),**({'a':day[0]} if day else {})))
 # ---- UniTools world set, CC BY-SA 4.0
 D=json.load(open('/home/claude/ext/unitools-recipes/unitools-recipes-v1.json')); CN={k:(v['en'] if isinstance(v,dict) and 'en' in v else v.get('name',{}).get('en') if isinstance(v,dict) else v) for k,v in (D['countries'].items() if isinstance(D['countries'],dict) else {x['code']:x for x in D['countries']}.items())}
 US=[('soured cream','sour cream'),('soured cabbage','fermented cabbage'),('yoghurt','yogurt'),('tinned','canned'),('shrimps','shrimp'),('groundnut oil','peanut oil'),('gelatine','gelatin'),('caster sugar','sugar'),('icing sugar','powdered sugar'),('plain flour','flour'),('strong white flour','bread flour'),('strong flour','bread flour'),('double cream','heavy cream'),('single cream','light cream'),('bicarbonate of soda','baking soda'),('cornflour','cornstarch'),('spring onion','green onion'),('aubergine','eggplant'),('courgette','zucchini'),('beetroot','beet'),('swede','rutabaga'),('king prawn','large shrimp'),('prawn','shrimp'),('minced beef','ground beef'),('minced lamb','ground lamb'),('minced pork','ground pork'),('minced meat','ground meat'),('beef mince','ground beef'),('lamb mince','ground lamb'),('pork mince','ground pork'),('mince','ground meat'),('chillies','chilies'),('chilli','chili'),('sweetcorn','corn'),('gherkin','pickle'),('sultana','golden raisin'),('rocket','arugula'),('frying pan','frying pan'),('hob','stove'),('greaseproof paper','parchment paper'),('baking paper','parchment paper'),('cling film','plastic wrap'),('kitchen paper','paper towels'),('tea towel','kitchen towel'),('colour','color'),('flavour','flavor'),('caramelise','caramelize'),('mould','mold'),('grey','gray'),('fibre','fiber'),('litre','liter'),('crystallise','crystallize'),('savoury','savory'),('streaky bacon','bacon')]
