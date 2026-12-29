@@ -115,6 +115,7 @@ const add = l => { let n = 0; if (S.sample && l.length) S.sample = false; for (c
 const split2 = s => s.split(/[,;，、；\n]| and /i).map(x => x.trim()).filter(Boolean);
 const VIEWS = ['home', 'fridge', 'recipes', 'community', 'list'];
 const tab = v => { S.view = VIEWS.includes(v) ? v : 'home'; keep(); for (const x of VIEWS) { $('v-' + x).hidden = x !== S.view; $('n-' + x).setAttribute('aria-pressed', x === S.view); } if (S.view === 'fridge') drawMake(); refit(); };
+document.documentElement.classList.toggle('app', !!navigator.standalone || matchMedia('(display-mode:standalone)').matches);
 for (const v of VIEWS) $('n-' + v).onclick = () => { tab(v); scrollTo(0, 0); };
 const mode = m => { S.mode = m; limit = 24; keep(); drawRecipes(); };
 
