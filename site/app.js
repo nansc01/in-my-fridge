@@ -354,7 +354,7 @@ ${r0.id?.[0] === 'z' ? `<div class="row">${sample ? `<button class="b" data-tr>$
 <section class="sec"><h2>Steps</h2><ol class="stp">${r.steps.map((s, i) => { const m = s.match(/(\d+)(?:\s*(?:to|-|–|~)\s*\d+)?\s*(?:min|分钟)/); return `<li><button data-done aria-label="Mark step ${i + 1} done"></button><p>${esc(s)}</p>${m ? `<button class="t" data-t="${m[1]}">Start ${m[1]} min timer</button>` : ''}</li>`; }).join('')}</ol>${r.tip ? `<p><b>Tip:</b> ${esc(r.tip)}</p>` : ''}</section>
 <p class="fine">See how others make it on <a href="https://www.xiaohongshu.com/search_result?keyword=${kw}" target="_blank" rel="noopener">RedNote</a> or <a href="https://www.xiachufang.com/search/?keyword=${kw}" target="_blank" rel="noopener">Xiachufang</a>.</p>
 ${mine ? '<div class="row"><button class="b" data-edit>Edit</button></div>' : ''}${db && (mine || owner && r.uid) && posts.some(p => p.cid === r.cid) ? '<div class="row"><button class="b" data-del>Delete from community</button></div>' : ''}</div><div class="act"><button class="b go" data-plan>Cook tomorrow</button><button class="b" id="ds">${isSaved(r) ? 'Saved' : 'Save'}</button></div>`;
-  ingr(); if (!rd.open) rd.showModal(); rd.scrollTop = 0;
+  ingr(); if (!rd.open) rd.showModal(); rd.scrollTop = 0; window.onOpenRecipe?.(r);
 }
 const LS = 'fridge1saved';
 async function save(r, off) {
@@ -364,7 +364,7 @@ async function save(r, off) {
     saved = saved.filter(s => idOf(s) !== id); if (!off) saved.unshift(x);
     if (!col) localStorage.setItem(LS, JSON.stringify(saved));
     S.skip = S.skip.filter(y => y !== id); change(); const n = missing(S, r).length;
-    if (b) b.textContent = off ? 'Save' : 'Saved'; if (m) m.textContent = off ? 'Removed from saved and from your shopping list.' : n ? `Saved. ${n} missing item${n > 1 ? 's' : ''} added to your shopping list.` : 'Saved. You have everything for this one.';
+    if (b) b.textContent = off ? 'Save' : 'Saved'; if (m) m.textContent = off ? 'Removed from saved and from your shopping list.' : n ? `Saved. ${n} missing item${n > 1 ? 's' : ''} added to your shopping list.` : 'Saved. You have everything for this one.'; window.onSavedRecipe?.(x, off);
   } catch { if (m) m.textContent = 'Could not save. Please try again.'; }
   if (b) b.disabled = false;
 }
@@ -485,8 +485,8 @@ $('share').onsubmit = async e => {
   if (!r.ingredients.length || !r.steps.length) { $('fmsg').textContent = 'Add at least one ingredient and one step.'; return; }
   $('fgo').disabled = true; $('fmsg').textContent = 'Sharing…';
   try {
-    await writeMine(l => { const had = l.some(x => x.cid === r.cid); if (!had && l.length >= 30) throw { full: 1 }; return had ? l.map(x => x.cid === r.cid ? r : x) : [r, ...l]; });
-    S.draft = null; keep(); fill(null); shareOpen(false); $('fmsg').textContent = `${r.title} is shared.`;
+    let old = false; await writeMine(l => { const had = old = l.some(x => x.cid === r.cid); if (!had && l.length >= 30) throw { full: 1 }; return had ? l.map(x => x.cid === r.cid ? r : x) : [r, ...l]; });
+    S.draft = null; keep(); fill(null); shareOpen(false); $('fmsg').textContent = `${r.title} is shared.`; window.onSharedRecipe?.(r, old);
   } catch (x) { $('fmsg').textContent = x?.full ? 'You have reached 30 shared recipes. Delete one to add another.' : 'That could not be shared. Your draft is kept.'; }
   $('fgo').disabled = false;
 };

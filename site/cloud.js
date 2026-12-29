@@ -67,8 +67,8 @@
   function start(u) {
     if (started) return; started = true; me = u;
     try { if (localStorage.getItem(WHO) !== u.id) { forget(); localStorage.setItem(WHO, u.id); } } catch {}
-    gate.hidden = true; el('app').hidden = false; el('acct').hidden = false; text('acct', (nameOf() || u.email)[0].toUpperCase());
-    const s = document.createElement('script'); s.src = 'app.js'; s.onload = () => { if (!el('fby').value) el('fby').value = nameOf(); }; document.body.append(s);
+    gate.hidden = true; el('app').hidden = false; el('acct').hidden = false; text('acct', (nameOf() || u.email)[0].toUpperCase()); user.isOwner().then(o => { window.ACCOUNT.isOwner = o; }, () => {});
+    const s = document.createElement('script'); s.src = 'app.js'; s.onload = () => { if (!el('fby').value) el('fby').value = nameOf(); const a = document.createElement('script'); a.src = 'account.js'; document.body.append(a); }; document.body.append(s);
   }
   let how = 'up';
   const FACE = { up: ['Create your account', 'Create account', 'new-password'], in: ['Welcome back', 'Sign in', 'current-password'], forgot: ['Reset your password', 'Email me a link', ''], fresh: ['Choose a new password', 'Save password', 'new-password'] };
@@ -95,14 +95,9 @@
   sb.auth.getSession().then(({ data }) => { if (recovering && data.session) { gate.hidden = false; face('fresh'); } else if (data.session) start(data.session.user); else { gate.hidden = false; let been = false; try { been = !!localStorage.getItem('fridge-been'); } catch {} face(been ? 'in' : 'up'); } });
 
   // ---------- Account ----------
-  const A = el('ad');
-  el('acct').onclick = async () => {
-    text('ae', me.email); el('an').value = nameOf(); text('ai', C.ai && left === null ? 'Checking AI requests…' : ''); text('am', ''); el('adel').dataset.sure = ''; text('adel', 'Delete my account'); A.showModal();
-    if (C.ai) try { const x = await ok(sb.rpc('ai_left')); text('ai', `${x.left} of ${x.per_day} AI requests left today`); } catch { text('ai', ''); }
-  };
-  el('af').onsubmit = async e => { e.preventDefault(); try { me = (await ok(sb.auth.updateUser({ data: { name: el('an').value.trim().slice(0, 40) } }))).user; text('acct', (nameOf() || me.email)[0].toUpperCase()); el('fby').value = nameOf(); text('am', 'Name saved. Recipes you already shared keep the old one until you share or edit again.'); } catch (x) { text('am', why(x)); } };
-  // The short wait lets the last fridge change finish saving.
-  el('aout').onclick = async () => { el('aout').disabled = true; text('am', 'Signing out…'); try { localStorage.setItem('fridge-been', '1'); } catch {} await new Promise(r => setTimeout(r, 1200)); await sb.auth.signOut({ scope: 'local' }); };
-  el('adel').onclick = async () => { const b = el('adel'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete everything'; return; } b.disabled = true;
-    try { await ok(sb.rpc('delete_me')); await sb.auth.signOut({ scope: 'local' }); } catch (x) { text('am', why(x)); b.disabled = false; } };
+  // account.js draws the account sheet with these.
+  window.ACCOUNT = { sb, ok, why, conf: C, name: nameOf, isOwner: false, get me() { return me; }, set me(u) { me = u; } };
+  // An invite link survives signing up, then account.js asks about it.
+  const inv = new URLSearchParams(location.search).get('friend');
+  if (inv && /^[a-z0-9]{6,40}$/i.test(inv)) { try { sessionStorage.setItem('fridge-invite', inv); } catch {} history.replaceState(null, '', location.pathname); text('gnote', 'A friend invited you. Create an account or sign in to connect.'); }
 })();

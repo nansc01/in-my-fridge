@@ -99,3 +99,5 @@ language sql security definer set search_path = '' as $$ delete from auth.users 
 
 revoke execute on function public.is_owner(), public.use_ai(int), public.ai_left(), public.delete_me() from public, anon;
 grant execute on function public.is_owner(), public.use_ai(int), public.ai_left(), public.delete_me() to authenticated;
+
+-- After this, run upgrade-friends.sql the same way for pictures, activity and friends.
