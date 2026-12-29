@@ -76,6 +76,28 @@ const rank = (S, all, f = {}) => all.filter(r => (!f.type || r.type === f.type) 
   .map(r => ({ r, miss: missing(S, r), main: mainHits(S, r), urg: S.soon?.length ? expiring(S, r).reduce((t, x) => t + x.w, 0) : 0 })).sort((a, b) => (b.main > 0) - (a.main > 0) || (a.miss.length - .7 * a.main - a.urg) - (b.miss.length - .7 * b.main - b.urg) || !!b.r.pic - !!a.r.pic);
 const FIND = new WeakMap(), find = r => { let v = FIND.get(r); if (!v) FIND.set(r, v = [r.title, r.zh, r.country, ...r.ingredients.map(i => i.n + ' ' + i.k)].join(' ').toLowerCase()); return v; };
 
+// ---------- Meals: which dishes suit which part of the day, and when it is usually eaten ----------
+const MEALS = [['breakfast', 'Breakfast', 8, 0], ['brunch', 'Brunch', 11, 0], ['lunch', 'Lunch', 12, 30], ['early', 'Early dinner', 17, 0], ['dinner', 'Dinner', 18, 30]];
+// The clock chooses the meal. A choice the person taps wins until that meal is over.
+const MEAL_ENDS = { breakfast: 11, brunch: 14, lunch: 14.5, early: 18, dinner: 24 };
+const dateKey = (now, add = 0) => { const d = new Date(now); d.setDate(d.getDate() + add); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const hourOf = now => new Date(now).getHours() + new Date(now).getMinutes() / 60;
+const nextDay = (meal, now) => hourOf(now) < MEAL_ENDS[meal] ? 0 : 1;
+const mealNow = (S, now = Date.now()) => {
+  const p = S.pick, day = p && p.date === dateKey(now) ? 0 : p && p.date === dateKey(now, 1) ? 1 : -1;
+  if (day >= 0 && MEAL_ENDS[p.meal] && (day || !nextDay(p.meal, now))) return { m: MEALS.find(m => m[0] === p.meal), day };
+  const h = hourOf(now); return h >= 21 ? { m: MEALS[0], day: 1 } : { m: MEALS[h < 11 ? 0 : h < 14.5 ? 2 : h < 17 ? 3 : 4], day: 0 };
+};
+const mealOf = S => mealNow(S).m, dayWord = S => mealNow(S).day ? 'tomorrow' : 'today';
+// The usual time for that meal, or as soon as the dish can be ready when that time has passed.
+const mealTime = (m, day, minutes, now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() + day); d.setHours(m[2], m[3], 0, 0); const soon = now + (minutes || 30) * 6e4; return d >= soon ? d : new Date(Math.ceil(soon / 9e5) * 9e5); };
+const COOKED = new Set(['Entree', 'Noodles and rice', 'Soup', 'Salad', 'Side']);
+const MORNING = r => r.type === 'Breakfast' ? !/^(scotch eggs|microwave cake)$/i.test(r.title) : r.type !== 'Drink' && r.type !== 'Sauce' && /\b(omelet(te)?|frittata|waffles?|muffins|oatmeal pancakes|hangover eggs|scrambled eggs)\b/i.test(r.title) && !/clam|onion omelette|tomato/i.test(r.title);
+const BRUNCH = r => MORNING(r) || r.type !== 'Dessert' && /\b(quiche|sandwich|omelet(te)?|omurice|scones|egg tarts)\b/i.test(r.title) || r.type === 'Salad' && /\b(greek|caesar|tuna|crab|potato)\b/i.test(r.title);
+const forMeal = (m, r) => m === 'breakfast' ? MORNING(r) : m === 'brunch' ? BRUNCH(r) : COOKED.has(r.type) && !/^rice$|salsa|\bdip\b|sauce$|dressing/i.test(r.title) || m === 'lunch' && /sandwich|\bwrap\b/i.test(r.title);
+// Slow dishes sink when there is little time before the meal. Midday also leans toward bowls, soups, salads and sandwiches.
+const mealScore = (m, r) => { const t = r.minutes || 45, over = { breakfast: 30, brunch: 45, lunch: 40, early: 45 }[m]; return (over && t > over ? -Math.min(8, 1 + (t - over) / 15) : 0) + (m === 'lunch' && (/Noodles|Soup|Salad/.test(r.type) || /sandwich|\bwrap\b/i.test(r.title)) ? 2 : 0) + (m === 'brunch' && r.type === 'Breakfast' ? 1 : 0); };
+
 // ---------- Tomorrow's plan ----------
 const isMeat = i => MEATS.includes(iconOf(i.k || core(i.n)));
 const plusMin = (d, m) => new Date(d.getTime() + m * 60000);
@@ -88,7 +110,7 @@ const reminders = (r, dinner, frozen, miss, now) => {
   const cook = r.minutes || 45;
   if (long) out.push({ id: 'prep', at: day(20, 1), label: 'Start the overnight step', note: long });
   else if (soak && +soak[1] <= 24) out.push({ id: 'prep', at: plusMin(dinner, -(+soak[1]) * 60 - cook), label: `Start the ${soak[1]}-hour prep step`, note: soak.input });
-  if (miss.length) out.push({ id: 'shop', at: dinner.getHours() >= 14 ? day(12, 0) : day(18, 1), label: `Buy ${miss.length > 4 ? miss.length + ' missing items' : words(miss)}`, note: miss.length > 4 ? miss.join(', ') : '' });
+  if (miss.length) out.push({ id: 'shop', at: (x => x > now ? x : plusMin(now, 5))(dinner.getHours() >= 14 ? day(12, 0) : day(18, 1)), label: `Buy ${miss.length > 4 ? miss.length + ' missing items' : words(miss)}`, note: miss.length > 4 ? miss.join(', ') : '' });
   out.push({ id: 'cook', at: plusMin(dinner, -cook), label: `Start cooking ${r.title}`, note: r.minutes ? `Takes about ${cook} minutes.` : 'No cooking time is listed, so this allows 45 minutes.' });
   return out.filter(x => x.at > now).sort((a, b) => a.at - b.at);
 };
