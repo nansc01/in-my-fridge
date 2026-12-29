@@ -31,13 +31,13 @@
   const rows = (l, who) => l.length ? `<ul class="fl">${l.map(x => { const d = x.kind !== 'friend' && findDish(x.ref); return `<li>${icon(x.kind)}<div><span>${who ? `<b>${esc(who)}</b> ${VERB[x.kind].toLowerCase()}` : VERB[x.kind]} ${d ? `<button class="lnk" data-ref="${esc(x.ref)}">${esc(x.title)}</button>` : `<b>${esc(x.title)}</b>`}</span><small>${ago(x.at)}</small></div></li>`; }).join('')}</ul>` : '';
 
   // ---------- The sheet ----------
-  const TABS = [['mine', 'Saved'], ['act', 'Activity'], ['friends', 'Friends'], ['set', 'Settings']];
+  const TABS = () => [['mine', 'Saved'], ['act', 'Activity'], ['friends', 'Friends'], ...(X.isOwner ? [['admin', 'Admin']] : []), ['set', 'Settings']];
   const setup = () => X.isOwner ? '<p class="warn">One step left for you as the owner: run upgrade-friends.sql once in the Supabase SQL Editor. It switches on pictures, activity and friends.</p>' : '<p>This part is not switched on yet. Check back soon.</p>';
   function draw() {
     const n = friends.filter(f => f.state === 'asks').length, p = prof || { name: X.name() || X.me.email };
     $('ab').innerHTML = `<div class="who">${ready ? `<label class="avb">${face(p, 'xl')}<input type="file" id="avf" accept="image/*" aria-label="Change your picture"><span aria-hidden="true">Edit</span></label>` : face(p, 'xl')}<div><h2 id="ah">${esc(p.name)}</h2><p class="fine">${esc(X.me.email)}</p></div></div>
-<div class="chips" role="tablist">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${view === k}" aria-pressed="${view === k}">${t}${k === 'friends' && n ? ` <em>${n}</em>` : ''}</button>`).join('')}</div><div id="av" class="sec" style="margin:0"></div>`;
-    ({ mine: drawMine, act: drawAct, friends: drawFriends, set: drawSet, friend: drawFriend })[view]();
+<div class="chips" role="tablist">${TABS().map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${view === k || view === 'person' && k === 'admin'}" aria-pressed="${view === k || view === 'person' && k === 'admin'}">${t}${k === 'friends' && n ? ` <em>${n}</em>` : ''}</button>`).join('')}</div><div id="av" class="sec" style="margin:0"></div>`;
+    ({ mine: drawMine, act: drawAct, friends: drawFriends, admin: drawAdmin, person: drawPerson, set: drawSet, friend: drawFriend })[view]();
   }
   function drawMine() { const f = saved.filter(r => r.fav), o = saved.filter(r => !r.fav), l = [...f, ...o];
     if (!l.length) return void ($('av').innerHTML = '<p>Nothing saved yet. Open any recipe and tap Save, or tap the heart on its picture to make it a favorite.</p><button class="b go" data-find>Find a recipe</button>');
@@ -69,10 +69,30 @@ ${g('sent').length ? `<h3>Waiting for an answer</h3><ul class="fl">${g('sent').m
       $('av').innerHTML = head + (l.length ? `<h3>${l.length} saved recipe${l.length > 1 ? 's' : ''}</h3>${tiles(l)}` : `<p>${esc(f.name)} has not saved any recipes yet.</p>`) + (acts.length ? `<h3>Lately</h3>${rows(acts, f.name)}` : '') + foot;
     } catch { if (view === 'friend') $('av').innerHTML = head + '<p>Their recipes did not load. Try again in a moment.</p>' + foot; }
   }
+  // Owner only. The database refuses these two calls for anyone else, so hiding the tab is not what protects them.
+  let people = [], who = null;
+  const adminFail = e => missingSetup(e) ? '<p class="warn">One step left: run upgrade-admin.sql once in the Supabase SQL Editor.</p>' : e?.code === '42501' ? '<p>Only the owner can see this.</p>' : '<p>This did not load. Try again in a moment.</p>';
+  const feedRows = (l, named) => l.length ? `<ul class="fl">${l.map(x => `<li>${icon(x.kind)}<div><span>${named ? `<b>${esc(x.name)}</b> ${VERB[x.kind].toLowerCase()}` : VERB[x.kind]} <b>${esc(x.title)}</b></span><small>${ago(x.at)}</small></div></li>`).join('')}</ul>` : '<p>No activity yet.</p>';
+  const plural = (n, w) => `${n} ${w}${+n === 1 ? '' : 's'}`;
+  async function drawAdmin() {
+    if (!people.length) $('av').innerHTML = '<p>Loading…</p>';
+    try {
+      const [u, acts] = await Promise.all([ok(sb.rpc('admin_users')), ok(sb.rpc('admin_activity'))]); if (view !== 'admin') return; people = u;
+      const week = Date.now() - 6048e5, fresh = u.filter(x => new Date(x.joined) > week).length, active = u.filter(x => x.last_seen && new Date(x.last_seen) > week).length;
+      $('av').innerHTML = `<p><b>${plural(u.length, 'account')}</b>, ${fresh} new and ${active} active in the last 7 days.</p><h3>People</h3><ul class="fl">${u.map(x => `<li class="tap"><button data-person="${x.id}">${face({ name: x.name || x.email, avatar: x.avatar })}<span><b>${esc(x.name || x.email)}</b><small>Joined ${ago(x.joined)}, last seen ${x.last_seen ? ago(x.last_seen) : 'never'}</small><small>${x.saved} saved, ${x.cooked} cooked, ${x.shared} shared</small></span></button></li>`).join('')}</ul><h3>Latest activity</h3>${feedRows(acts, true)}`;
+    } catch (e) { if (view === 'admin') $('av').innerHTML = adminFail(e); }
+  }
+  async function drawPerson() {
+    const x = people.find(p => p.id === who); if (!x) { view = 'admin'; return draw(); }
+    const day = t => t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never';
+    const head = `<button class="lnk back" data-tab="admin">All people</button><div class="who">${face({ name: x.name || x.email, avatar: x.avatar }, 'lg')}<div><h2>${esc(x.name || 'No name yet')}</h2><p class="fine">${esc(x.email)}</p></div></div><p>Joined ${day(x.joined)}. Last seen ${day(x.last_seen)}.</p><p>${x.saved} saved now, ${x.loved} favorited, ${x.cooked} cooked, ${x.shared} shared, ${plural(x.friends, 'friend')}.</p><h3>Activity</h3>`;
+    $('av').innerHTML = head + '<p>Loading…</p>';
+    try { const l = await ok(sb.rpc('admin_activity', { who: x.id })); if (view === 'person' && who === x.id) $('av').innerHTML = head + feedRows(l); } catch (e) { if (view === 'person') $('av').innerHTML = head + adminFail(e); }
+  }
   async function drawSet() {
     $('av').innerHTML = `<form id="af"><label class="f">Your name, as others will see it<input class="in" id="an" maxlength="40" required value="${esc(prof?.name || X.name())}"></label><br><button class="b go">Save name</button></form>
 ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved ? ' checked' : ''}><span>Friends can see my saved recipes and cooking activity</span></label>${prof.avatar ? '<div class="row"><button class="b" data-nopic>Remove my picture</button></div>' : ''}` : ''}
-<p id="ail" class="fine"></p><div class="row"><button class="b" id="aout">Sign out</button><button class="b" id="adel">Delete my account</button></div><p class="fine">Your name and picture are visible to members of this site. Deleting your account removes your fridge, plans, saved recipes, friends and everything you shared.</p>`;
+<p id="ail" class="fine"></p><div class="row"><button class="b" id="aout">Sign out</button><button class="b" id="adel">Delete my account</button></div><p class="fine">Your name and picture are visible to members of this site. The person who runs it can see your email, when you were last here, and what you save, cook and share. Deleting your account removes your fridge, plans, saved recipes, friends and everything you shared.</p>`;
     if (conf.ai) try { const x = await ok(sb.rpc('ai_left')); if ($('ail')) $('ail').textContent = `${x.left} of ${x.per_day} AI requests left today`; } catch {}
   }
 
@@ -94,8 +114,8 @@ ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved 
     v = v.trim().slice(0, 40); if (!v) return; X.me = (await ok(sb.auth.updateUser({ data: { name: v } }))).user; if (ready) { await ok(sb.from('profiles').update({ name: v }).eq('user_id', uid())); prof.name = v; }
     $('fby').value = v; const d = (await ok(sb.from('community').select('data').eq('user_id', uid())))[0]; if (d) await db.doc('community/' + uid()).set({ ...d.data, name: v }); corner(); draw(); note('Name saved.');
   }
-  $('acct').onclick = () => { note(); if (friends.some(f => f.state === 'asks')) view = 'friends'; else if (view === 'friend') view = 'friends'; draw(); A.showModal(); A.scrollTop = 0; load(); };
-  A.addEventListener('change', async e => { try { if (e.target.id === 'avf' && e.target.files[0]) { note('Saving your picture…'); await setPic(e.target.files[0]); } if (e.target.id === 'shr') { const v = e.target.checked; await ok(sb.from('profiles').update({ share_saved: v }).eq('user_id', uid())); prof.share_saved = v; note(v ? 'Friends can see your saved recipes and activity.' : 'Your saved recipes and activity are private now.'); } } catch (x) { note(why(x)); draw(); } });
+  $('acct').onclick = () => { note(); if (friends.some(f => f.state === 'asks')) view = 'friends'; else if (view === 'friend') view = 'friends'; else if (view === 'person') view = 'admin'; draw(); A.showModal(); A.scrollTop = 0; load(); };
+  A.addEventListener('change', async e => { try { if (e.target.id === 'avf' && e.target.files[0]) { note('Saving your picture…'); await setPic(e.target.files[0]); } if (e.target.id === 'shr') { const v = e.target.checked; await ok(sb.from('profiles').update({ share_saved: v }).eq('user_id', uid())); prof.share_saved = v; note(v ? 'Friends can see your saved recipes and activity.' : 'Friends can no longer see your saved recipes and activity.'); } } catch (x) { note(why(x)); draw(); } });
   A.addEventListener('submit', async e => { e.preventDefault(); if (e.target.id === 'af') try { await setName($('an').value); } catch (x) { note(why(x)); } });
   A.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
@@ -106,6 +126,7 @@ ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved 
       if ('find' in D) { A.close(); tab('recipes'); mode('all'); scrollTo(0, 0); }
       if ('share' in D) { A.close(); tab('community'); $('newr').click(); }
       if (D.friend) { at = D.friend; view = 'friend'; note(); draw(); A.scrollTop = 0; }
+      if (D.person) { who = D.person; view = 'person'; note(); draw(); A.scrollTop = 0; }
       if ('invite' in D) { b.disabled = true; await invite(); b.disabled = false; }
       if (D.yes) { b.disabled = true; const f = friends.find(x => x.id === D.yes); await ok(sb.rpc('answer_friend', { who: D.yes, yes: true })); log('friend', f.name); await refresh(); draw(); note(`You and ${f.name} are friends now.`); }
       if (D.no) { b.disabled = true; await ok(sb.rpc('answer_friend', { who: D.no, yes: false })); await refresh(); draw(); note('Request declined. They are not told.'); }

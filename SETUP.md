@@ -43,3 +43,8 @@ AI starts switched off, and its buttons are hidden.
 3. In Edge Functions **Secrets**, add `ANTHROPIC_API_KEY` with your key as the value.
 4. In `site/config.js`, change `ai: false` to `ai: true`, then drag the `site` folder onto your Netlify project's Deploys page.
 5. Try a photo scan and a price estimate yourself first.
+
+## Admin tab
+Run `upgrade-admin.sql` once, after `upgrade-friends.sql`. The last line shows which account is the admin. To make a different account the admin, use its email here:
+
+    update settings set owner = (select id from auth.users where email = 'you@example.com');
