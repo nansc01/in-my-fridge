@@ -14,20 +14,36 @@ const cors = (req: Request) => ({
 Deno.serve(async (req) => {
   const reply = (status: number, body: unknown) => Response.json(body, { status, headers: cors(req) });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  let giveBack = async () => {};
   try {
     const { prompt, images = [], webSearch = false } = await req.json();
     if (typeof prompt !== "string" || !prompt || prompt.length > 60000) return reply(400, { code: "bad_request" });
     if (!Array.isArray(images) || images.length > 6 || images.some((i) => typeof i?.data !== "string" || i.data.length > 3000000 || !/^image\/(jpeg|png|webp)$/.test(i.type))) return reply(400, { code: "bad_photos" });
 
-    // The database checks who is asking and counts the request. A price search counts as 3.
+    // The database checks who is asking and counts the request. A price search counts as 3 for the day.
+    // Photo scans and price checks also have a monthly limit.
+    const cost = webSearch ? 3 : 1, kind = webSearch ? "price" : images.length ? "photo" : "text";
     const gate = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/use_ai`, {
       method: "POST",
       headers: { "content-type": "application/json", apikey: req.headers.get("apikey") ?? "", authorization: req.headers.get("authorization") ?? "" },
-      body: JSON.stringify({ cost: webSearch ? 3 : 1 }),
+      body: JSON.stringify({ cost, kind }),
     });
     if (!gate.ok) return reply(401, { code: "signed_out" });
     const pass = await gate.json();
-    if (!pass.ok) return reply(429, { code: "daily_limit", why: pass.why, left: pass.left });
+    if (!pass.ok) return reply(429, { code: "daily_limit", why: pass.why, left: pass.left, limit: pass.limit, again: pass.again });
+
+    // If the AI service fails, the person gets the request back. Supabase provides this key to the function by itself.
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    giveBack = async () => {
+      giveBack = async () => {};
+      if (!service || !pass.who) return;
+      const g = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/give_back_ai`, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: service, authorization: `Bearer ${service}` },
+        body: JSON.stringify({ who: pass.who, on_day: pass.day, cost, kind }),
+      });
+      if (!g.ok) console.error("give_back_ai", g.status, await g.text());
+    };
 
     const messages: unknown[] = [{
       role: "user",
@@ -49,6 +65,7 @@ Deno.serve(async (req) => {
       });
       if (!r.ok) {
         console.error("Claude API", r.status, await r.text()); // shown in the function's Logs tab
+        await giveBack();
         return reply(502, { code: r.status === 429 || r.status === 529 ? "rate_limited" : "ai_failed" });
       }
       const out = await r.json();
@@ -59,6 +76,7 @@ Deno.serve(async (req) => {
     return reply(200, { text, left: pass.left });
   } catch (e) {
     console.error(e);
+    await giveBack().catch(() => {});
     return reply(500, { code: "ai_failed" });
   }
 });

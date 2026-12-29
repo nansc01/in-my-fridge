@@ -33,12 +33,13 @@
   // ---------- AI ----------
   const b64 = b => new Promise((y, n) => { const r = new FileReader(); r.onload = () => y({ type: b.type, data: r.result.split(',')[1] }); r.onerror = n; r.readAsDataURL(b); });
   const LIMITS = { person: 'You have used today’s AI requests. You get more tomorrow.', everyone: 'Everyone’s AI requests for today are used up. Try again tomorrow.' };
+  const month = x => `You have used your ${x.limit} ${x.why === 'photos' ? 'photo scans' : 'price checks'} for this month. You get more on ${new Date(x.again + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.`;
   const ask = async (prompt, o = {}) => {
     const { data: { session } } = await sb.auth.getSession(); if (!session) throw { say: 'Sign in again to use AI.' };
     let r; try { r = await fetch(C.url.trim().replace(/\/+$/, '') + '/functions/v1/ai', { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json', apikey: C.key.trim(), authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ prompt, webSearch: !!o.webSearch, images: await Promise.all((o.images || []).map(b64)) }) }); }
     catch (e) { throw e?.name === 'AbortError' ? { code: 'cancelled' } : { say: 'No connection to AI. Check your internet and try again.' }; }
     const x = await r.json().catch(() => ({})); if (typeof x.left === 'number') left = x.left;
-    if (x.code === 'daily_limit') throw { say: x.why === 'person' && x.left > 0 ? `Price estimates use 3 AI requests and you have ${x.left} left today.` : LIMITS[x.why] };
+    if (x.code === 'daily_limit') throw { say: x.again ? month(x) : x.why === 'person' && x.left > 0 ? `Price estimates use 3 AI requests and you have ${x.left} left today.` : LIMITS[x.why] };
     if (!r.ok) throw { code: x.code, say: r.status === 401 ? 'Sign in again to use AI.' : r.status === 404 ? 'AI is not set up on this site yet.' : undefined };
     return x; };
   const json = async (p, o) => { const t = (await ask(p, o)).text || ''; const s = t.replace(/```(?:json)?/g, ''), at = s.search(/[[{]/); if (at < 0) throw { code: 'bad_json' };

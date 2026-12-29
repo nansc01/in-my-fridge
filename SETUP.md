@@ -25,6 +25,12 @@ On a phone, "Add to Home Screen" makes it open like an app.
 
     update settings set ai_per_person = 10, ai_everyone = 100;
 
+**Monthly limits.** Run `upgrade-ai-limits.sql` once. Each person then gets 15 photo scans and 8 price checks a month. Importing a recipe from a picture counts as a photo scan. A request that fails is given back. To change the limits:
+
+    update settings set photos_per_month = 15, prices_per_month = 8;
+
+If the AI function was already deployed, paste the new `ai-function.ts` into it as well.
+
 **A friend forgot their password.** Run this, tell them the temporary password, and use their email:
 
     update auth.users set encrypted_password = extensions.crypt('temporary-123', extensions.gen_salt('bf'))
