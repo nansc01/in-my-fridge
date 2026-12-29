@@ -520,7 +520,10 @@ let pricing = false;
 $('plan').onclick = e => { const b = e.target.closest('[data-plan]'); if (!b) return; const k = b.dataset.plan; S.skip = S.skip.includes(k) ? S.skip.filter(x => x !== k) : [...S.skip, k]; change(); };
 $('sl').onclick = e => { const b = e.target.closest('[data-got]'); if (!b) return; const x = list[+b.dataset.got]; last = [[...S.have], [...S.frozen], { ...S.added }]; $('undo').hidden = false; add([x.name]); $('pmsg').textContent = `${x.name} is now in your fridge.`; };
 $('copy').onclick = async () => { const t = list.map(e => [e.name, Object.entries(e.amt).filter(x => x[1]).map(([u, q]) => (num(q) + ' ' + u).trim()).join(' + ')].filter(Boolean).join(', ')).join('\n'); try { await navigator.clipboard.writeText(t); $('pmsg').textContent = 'List copied.'; } catch { $('pmsg').textContent = 'Could not copy.'; } };
-$('place').value = S.place; $('place').oninput = e => { S.place = e.target.value; keep(); };
+// Google Maps buttons: near the typed place, or near the phone when the box is empty.
+const drawNear = () => { const p = S.place.trim(); for (const a of document.querySelectorAll('[data-map]')) a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a.dataset.map + (p ? ' near ' + p : '')); };
+for (const id of ['place', 'near']) { $(id).value = S.place; $(id).oninput = e => { S.place = e.target.value; $('place').value = $('near').value = S.place; drawNear(); keep(); }; $(id).onchange = () => sync(); }
+drawNear();
 $('pf').onsubmit = async e => {
   e.preventDefault(); const place = S.place.trim(), items = list.slice(0, 40), msg = t => { $('pmsg').textContent = t; };
   if (!sample) return msg('Price estimates need AI, which is not set up on this site yet.');
@@ -668,7 +671,7 @@ Reply with only JSON: [{"id":"","why":"","g":0}]`, { modelTier: 'default', cache
 const countries = '<option value="">Any country</option>' + Object.entries(PLACES).map(([g, l]) => `<optgroup label="${g}">${l.map(c => `<option>${c}</option>`).join('')}</optgroup>`).join('');
 $('country').innerHTML = $('cc').innerHTML = countries; $('fc').innerHTML = countries.replace('<option value="">Any country</option>', '');
 $('ct').innerHTML = '<option value="">Any type</option>' + TYPES.map(t => `<option>${t}</option>`).join(''); $('ft').innerHTML = TYPES.map(t => `<option>${t}</option>`).join('');
-const fields = () => { for (const k of ['diet', 'avoid', 'country', 'time']) $(k).value = S[k]; $('base').checked = S.base; $('place').value = S.place; };
+const fields = () => { for (const k of ['diet', 'avoid', 'country', 'time']) $(k).value = S[k]; $('base').checked = S.base; $('place').value = $('near').value = S.place; drawNear(); };
 try { saved = JSON.parse(localStorage.getItem(LS) || '[]'); } catch {}
 fields(); fill(S.draft); shareOpen(!!S.draft); draw(); tab(S.view);
 fetch('recipes.json').then(r => r.json()).then(l => { LIB = l.map(expand); draw(); }).catch(() => { $('count').textContent = 'The recipe library did not load. Reload the page to try again.'; });
