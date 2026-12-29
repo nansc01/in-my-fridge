@@ -15,3 +15,9 @@ Recipes come from [HowToCook](https://github.com/Anduin2017/HowToCook) and [Publ
 1. Changes arrive as a pull request.
 2. The owner reviews it and picks **Create a merge commit**, so the commit on `main` is theirs.
 3. Netlify builds `main` and publishes the `site/` folder. Accounts and saved data live in Supabase and are not affected.
+
+## Recipe sources
+- HowToCook (Unlicense), some steps translated and shortened
+- Public Domain Recipes (Unlicense)
+- UniTools World Recipes, theunitools.com, CC BY-SA 4.0. Recipes whose id starts with `u` are adapted from it (US wording and units) and stay under CC BY-SA 4.0.
+- Recipes whose id starts with `n`, `o` or `s` were written for this app
