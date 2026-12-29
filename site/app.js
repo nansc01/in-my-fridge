@@ -274,6 +274,10 @@ Reply with only JSON: ${SHAPE}. q is a number (0 if no amount is given).`, { mod
 
 // ---------- Recipe sheet ----------
 const rd = $('rd'), timers = new Map(), isSaved = r => saved.some(s => idOf(s) === idOf(r));
+// Food drawings behind each page header: [food, place across from the right, size, tilt, row (0 behind the title line, 1 along the bottom edge), shown on phones].
+const DECO = { fridge: ['milk', 'egg', 'carrot', 'cheese', 'shrimp', 'broccoli', 'lemon', 'steak', 'strawberry'], recipes: ['tomato', 'shrimp', 'broccoli', 'lemon', 'mushroom', 'eggplant', 'corn', 'chili pepper', 'egg'], community: ['bread', 'avocado', 'cherry', 'cheese', 'pumpkin', 'grapes', 'garlic', 'fish', 'mango'], list: ['banana', 'milk', 'tomato', 'apple', 'cabbage', 'bread', 'orange', 'carrot', 'butter'] };
+const SPOTS = [[6, 66, 12, 0, 1], [23, 56, -14, 0, 1], [35, 64, 10, 0, 0], [47, 54, -8, 0, 0], [3, 78, -10, 1, 1], [16, 62, 14, 1, 1], [28, 74, -6, 1, 0], [41, 58, 12, 1, 0], [52, 66, -12, 1, 0]];
+for (const v in DECO) $('v-' + v).querySelector('.top').insertAdjacentHTML('afterbegin', `<div class="deco" aria-hidden="true"><div>${SPOTS.map(([x, s, r, b, m], i) => `<svg class="${b ? 'lo' : 'hi'}${m ? '' : ' big2'}" style="--x:${x};--s:${s}px;--r:${r}deg;--n:${i}" viewBox="0 0 56 52">${artOf(DECO[v][i])}</svg>`).join('')}</div></div>`);
 // Colour groups for a recipe's ingredients. The last three are sauces and seasonings, listed on their own.
 const GROUPS = [['Meat and seafood', 'meat'], ['Vegetables, fruit and herbs', 'veg'], ['Eggs, dairy and tofu', 'egg'], ['Rice, noodles and pantry', 'dry'], ['Water, stock and drinks', 'wet'], ['Sauces and pastes', 'sauce'], ['Oils, vinegar and cooking wine', 'oil'], ['Spices and dry seasonings', 'spice']];
 const groupOf = i => {
