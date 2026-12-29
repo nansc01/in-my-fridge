@@ -36,6 +36,9 @@ def ing(i):
         if len(s)>5: extra=a; n=s
     return [n]+i[1:],extra
 def head(i): return bool(re.fullmatch(r'[A-Za-z ]{3,30}:',i[0].strip()))
+# foods named only in the steps, so the diet and allergy check still sees them
+STEPX={'z264':['egg'],'z60':['dried shrimp'],'z79':['crackers'],'z146':['soy sauce'],'z214':['soy sauce'],'z241':['pork sausage']}
+TITLE={'z306':'Chickpea curry with fried bread'}
 out=[]
 for r in base:
     r=dict(r)
@@ -45,7 +48,10 @@ for r in base:
         if ex: r['x']=r.get('x',[])+ex
         r['p']=steps(r['p']); r['t']=re.sub(r'\s+',' ',r['t'].replace('"','')).strip()
     if r['id'] in T: r['o']=r['p']; r['p']=T[r['id']]
-    if r['id']=='z264': r['x']=r.get('x',[])+['egg']
+    if r['id'] in STEPX: r['x']=r.get('x',[])+STEPX[r['id']]
+    if r['id'] in TITLE: r['t']=TITLE[r['id']]
+    if r['id']=='z306': r['c']='India'
+    if r['id']=='z195': r['i']=[[500,'g','chicken 鸡肉','chicken'] if i[-1]=='corn' else i for i in r['i']]  # 玉米鸡 is corn-fed chicken, not corn
     out.append(r)
 # ---- own quick recipes
 B=[b for b in open(C+'quick.txt').read().strip().split('\n')]; n=0
