@@ -9,3 +9,9 @@ A mobile cooking app: enter what you have, get matching recipes, plan dinner, an
 - `SETUP.md` has the setup steps.
 
 Recipes come from [HowToCook](https://github.com/Anduin2017/HowToCook) and [Public Domain Recipes](https://github.com/ronaldl29/public-domain-recipes), plus original ones.
+
+## Publishing an update
+
+1. Changes arrive as a pull request.
+2. The owner reviews it and picks **Create a merge commit**, so the commit on `main` is theirs.
+3. Netlify builds `main` and publishes the `site/` folder. Accounts and saved data live in Supabase and are not affected.
