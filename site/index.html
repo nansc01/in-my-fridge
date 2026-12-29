@@ -45,8 +45,21 @@ html.noai :is([data-ai],[data-imp],[data-aipick],[data-own],[data-m=ai],.needai,
 @keyframes pop{0%,14%{transform:translate(0,40px) scale(.2);opacity:0;animation-timing-function:cubic-bezier(.2,.7,.4,1)}16%{opacity:1}20%{transform:translate(calc(var(--x)*.7),calc(var(--y) - 46px)) rotate(calc(var(--r)*-2));animation-timing-function:ease-in}25%,76%{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:1}80%{transform:translate(calc(var(--x)*.8),calc(var(--y) - 24px)) rotate(var(--r));opacity:1}84%{transform:translate(0,30px) scale(.25);opacity:1}85%,100%{transform:translate(0,40px) scale(.2);opacity:0}}
 @keyframes bob{to{transform:translateY(-9px) rotate(5deg)}}@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes glow{0%,14%,90%,100%{opacity:.15}22%,82%{opacity:1}}
 @media(max-width:359px){.stage{transform:scale(.86)}}@media(min-width:900px){#gate .w{max-width:1040px;min-height:100dvh;grid-template-columns:1.15fr 430px;column-gap:70px;align-content:center;align-items:center}#gate :is(h1,.say,.scene){grid-column:1}#gate h1{align-self:end;grid-row:2;font-size:56px}#gate .say{grid-row:3;align-self:start;max-width:34em;justify-self:center}#gate .scene{grid-row:1;height:430px}#gate .stage{height:430px}#gate .stage>*{zoom:1.420}#gform{grid-column:2;grid-row:1/4}}
+
+/* Kitchen around the sign-in form: a pantry shelf on top where there is room, and plates passing on a belt below. */
+#gate{display:flex;flex-direction:column}#gate[hidden]{display:none}#gate>.w{width:100%;flex:1 0 auto}#gate .w>#gnote:empty{display:none}
+.belt{flex:none;height:116px;overflow:hidden;position:relative;background:#1f0a1b;border-top:7px solid #e0532a;border-bottom:7px solid #b13a14;padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:content-box}
+.belt>div{display:flex;width:max-content;height:100%;align-items:center;background:repeating-linear-gradient(90deg,#ffffff12 0 2px,transparent 2px 42px);animation:belt 140s linear infinite}
+.belt svg{flex:none;width:92px;height:92px;border-radius:50%;margin:0 17px;display:block;filter:drop-shadow(0 4px 4px #0006)}
+@keyframes belt{to{transform:translateX(-50%)}}
+.pantry{display:none}
+@media(min-width:900px){#gate .w{min-height:0!important;padding-left:36px;padding-right:36px;column-gap:48px!important;padding-top:26px!important;padding-bottom:26px!important}#gate h1{font-size:clamp(38px,4.7vw,56px)!important}}
+@media(min-width:900px) and (min-height:900px){.pantry{--h:clamp(66px,calc(100dvh - 838px),150px);flex:none;display:flex;justify-content:space-evenly;align-items:flex-end;gap:10px;height:calc(var(--h) + 34px);padding:0 24px 16px;box-sizing:border-box;overflow:hidden;position:relative;background:linear-gradient(#6b2a5c33,#6b2a5c00)}.pantry::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;background:linear-gradient(#b57a45,#8a5630 60%,#5c361c)}
+.pantry svg{flex:0 1 auto;width:calc(var(--h)*.78*var(--k,1));height:calc(var(--h)*.72*var(--k,1));min-width:0;display:block;animation:jig 9s ease-in-out infinite;animation-delay:calc(var(--n)*-1.300s)}}
+@keyframes jig{0%,84%,100%{transform:none}87%{transform:translateY(-9px) rotate(-6deg)}90%{transform:none}93%{transform:translateY(-5px) rotate(5deg)}96%{transform:none}}
+@media(min-width:900px) and (max-width:1249px){.pantry svg:nth-child(n+11){display:none}}@media(min-width:900px) and (max-height:899px){.belt{height:clamp(84px,calc(100dvh - 690px),116px)}.belt svg{width:76px;height:76px}}@media(min-width:900px) and (max-height:769px){.belt{display:none}#gate>.w{align-content:center}}
 </style>
-<section id="gate" hidden><div class="w"><div class="scene" aria-hidden="true"><div class="stage" id="stage"><div class="floor"></div><div class="fxw"><span class="leg" style="left:20px"></span><span class="leg" style="right:20px"></span><div class="fxb"></div><div class="fxi"><i style="top:42px"></i><i style="top:88px"></i></div><div class="fxd"><b></b><u></u></div><div class="fxt"><span class="eye" style="left:36px"></span><span class="eye" style="right:36px"></span><span class="mouth"></span></div></div></div></div>
+<section id="gate" hidden><div class="pantry" id="pantry" aria-hidden="true"></div><div class="w"><div class="scene" aria-hidden="true"><div class="stage" id="stage"><div class="floor"></div><div class="fxw"><span class="leg" style="left:20px"></span><span class="leg" style="right:20px"></span><div class="fxb"></div><div class="fxi"><i style="top:42px"></i><i style="top:88px"></i></div><div class="fxd"><b></b><u></u></div><div class="fxt"><span class="eye" style="left:36px"></span><span class="eye" style="right:36px"></span><span class="mouth"></span></div></div></div></div>
 <h1>What's in my fridge</h1><p class="say">Add what you have at home and get dishes you can cook, plan tomorrow's dinner, and swap recipes with friends.</p>
 <form id="gform"><h2 id="gh">Create your account</h2>
 <label class="f" id="gnl">Your name<input class="in" id="gn" maxlength="40" autocomplete="name"><small>Shown on recipes you share</small></label>
@@ -55,7 +68,7 @@ html.noai :is([data-ai],[data-imp],[data-aipick],[data-own],[data-m=ai],.needai,
 <button class="b go" id="gb">Create account</button><p id="gmsg" role="status"></p>
 <button class="lnk" type="button" id="gforgot" hidden>Forgot password</button><button class="lnk" type="button" id="gswap">I already have an account</button>
 <small id="gpriv">Other members can't see your fridge, plans or saved recipes. The person who runs this site can access the database. Recipes you share are visible to all members. <span class="needai">Text and photos you send to AI are processed by Anthropic's Claude.</span></small></form>
-<p id="gnote"></p></div></section>
+<p id="gnote"></p></div><div class="belt" aria-hidden="true"><div id="belt"></div></div></section>
 <div id="app" hidden><button id="acct" hidden aria-label="Your account"></button>
 <main>
 <style>
