@@ -44,6 +44,9 @@ AI starts switched off, and its buttons are hidden.
 4. In `site/config.js`, change `ai: false` to `ai: true`, then drag the `site` folder onto your Netlify project's Deploys page.
 5. Try a photo scan and a price estimate yourself first.
 
+## Contact tab
+Run `upgrade-feedback.sql` once, after `upgrade-friends.sql` and `upgrade-admin.sql`. People write from the Contact tab on their account page or the Send feedback link at the end of each page. Messages show up in the Admin tab, where you can reply. There is no email alert: a number on your account button shows unanswered messages.
+
 ## Admin tab
 Run `upgrade-admin.sql` once, after `upgrade-friends.sql`. The last line shows which account is the admin. To make a different account the admin, use its email here:
 

@@ -1,7 +1,7 @@
 // The account sheet: picture, favourites, activity and friends. Loaded after app.js, once someone is signed in.
 (() => {
   const X = window.ACCOUNT, { sb, ok, why, conf } = X, $ = i => document.getElementById(i), A = $('ad');
-  let prof = null, friends = [], feed = [], ready = null, view = 'mine', at = null, list = [];
+  let prof = null, inbox = [], mail = [], friends = [], feed = [], ready = null, view = 'mine', at = null, list = [];
   const uid = () => X.me.id, SAFE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
   const face = (p, cls = '') => `<span class="av ${cls}">${p?.avatar && SAFE.test(p.avatar) ? `<img src="${p.avatar}" alt="">` : esc((p?.name || '?')[0].toUpperCase())}</span>`;
   const missingSetup = e => ['PGRST202', 'PGRST205', '42P01', '42883'].includes(e?.code);
@@ -18,9 +18,13 @@
       if (!p) { p = { user_id: uid(), name: X.name() || 'A home cook' }; await ok(sb.from('profiles').upsert(p)); p = { ...p, avatar: null, share_saved: true }; }
       prof = p; friends = await ok(sb.rpc('my_friends')); ready = true;
     } catch (e) { if (missingSetup(e)) ready = false; }
-    corner(); if (A.open) draw(); invited();
+    corner(); if (A.open && !typing()) draw(); invited(); post();
   }
-  function corner() { const n = friends.filter(f => f.state === 'asks').length; $('acct').innerHTML = (prof?.avatar && SAFE.test(prof.avatar) ? `<img src="${prof.avatar}" alt="">` : esc((prof?.name || X.name() || X.me.email)[0].toUpperCase())) + (n ? `<em>${n}</em>` : ''); $('acct').setAttribute('aria-label', 'Your account' + (n ? `, ${n} friend request${n > 1 ? 's' : ''}` : '')); }
+  // Messages: the owner's badge counts unanswered ones, everyone else's counts new replies.
+  const SEEN = 'fridge-reply-seen', seen = () => { try { return localStorage.getItem(SEEN) || ''; } catch { return ''; } }, typing = () => [...A.querySelectorAll('textarea')].some(t => t.value.trim());
+  const news = () => X.isOwner ? inbox.filter(m => !m.done).length : 0, replies = () => mail.filter(m => m.reply && m.replied_at > seen()).length;
+  async function post() { try { mail = await ok(sb.from('feedback').select('id,kind,body,at,reply,replied_at').eq('user_id', uid()).order('id', { ascending: false }).limit(30)); if (X.isOwner) inbox = await ok(sb.rpc('admin_feedback')); corner(); } catch {} }
+  function corner() { const n = friends.filter(f => f.state === 'asks').length + news() + replies(); $('acct').innerHTML = (prof?.avatar && SAFE.test(prof.avatar) ? `<img src="${prof.avatar}" alt="">` : esc((prof?.name || X.name() || X.me.email)[0].toUpperCase())) + (n ? `<em>${n}</em>` : ''); $('acct').setAttribute('aria-label', 'Your account' + (n ? `, ${n} new` : '')); }
   const log = async (kind, title, ref = '') => { if (!ready) return; try { await ok(sb.from('activity').insert({ kind, title: String(title).slice(0, 90), ref: String(ref).slice(0, 120) })); } catch {} };
 
   // ---------- Recipes inside the sheet ----------
@@ -31,13 +35,13 @@
   const rows = (l, who) => l.length ? `<ul class="fl">${l.map(x => { const d = x.kind !== 'friend' && findDish(x.ref); return `<li>${icon(x.kind)}<div><span>${who ? `<b>${esc(who)}</b> ${VERB[x.kind].toLowerCase()}` : VERB[x.kind]} ${d ? `<button class="lnk" data-ref="${esc(x.ref)}">${esc(x.title)}</button>` : `<b>${esc(x.title)}</b>`}</span><small>${ago(x.at)}</small></div></li>`; }).join('')}</ul>` : '';
 
   // ---------- The sheet ----------
-  const TABS = () => [['mine', 'Saved'], ['act', 'Activity'], ['friends', 'Friends'], ...(X.isOwner ? [['admin', 'Admin']] : []), ['set', 'Settings']];
+  const TABS = () => [['mine', 'Saved'], ['act', 'Activity'], ['friends', 'Friends'], ['contact', 'Contact'], ...(X.isOwner ? [['admin', 'Admin']] : []), ['set', 'Settings']];
   const setup = () => X.isOwner ? '<p class="warn">One step left for you as the owner: run upgrade-friends.sql once in the Supabase SQL Editor. It switches on pictures, activity and friends.</p>' : '<p>This part is not switched on yet. Check back soon.</p>';
   function draw() {
     const n = friends.filter(f => f.state === 'asks').length, p = prof || { name: X.name() || X.me.email };
     $('ab').innerHTML = `<div class="who">${ready ? `<label class="avb">${face(p, 'xl')}<input type="file" id="avf" accept="image/*" aria-label="Change your picture"><span aria-hidden="true">Edit</span></label>` : face(p, 'xl')}<div><h2 id="ah">${esc(p.name)}</h2><p class="fine">${esc(X.me.email)}</p></div></div>
-<div class="chips" role="tablist">${TABS().map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${view === k || view === 'person' && k === 'admin'}" aria-pressed="${view === k || view === 'person' && k === 'admin'}">${t}${k === 'friends' && n ? ` <em>${n}</em>` : ''}</button>`).join('')}</div><div id="av" class="sec" style="margin:0"></div>`;
-    ({ mine: drawMine, act: drawAct, friends: drawFriends, admin: drawAdmin, person: drawPerson, set: drawSet, friend: drawFriend })[view]();
+<div class="chips" role="tablist">${TABS().map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${view === k || view === 'person' && k === 'admin'}" aria-pressed="${view === k || view === 'person' && k === 'admin'}">${t}${(c => c ? ` <em>${c}</em>` : '')({ friends: n, contact: replies(), admin: news() }[k])}</button>`).join('')}</div><div id="av" class="sec" style="margin:0"></div>`;
+    ({ mine: drawMine, act: drawAct, friends: drawFriends, contact: drawContact, admin: drawAdmin, person: drawPerson, set: drawSet, friend: drawFriend })[view]();
   }
   function drawMine() { const f = saved.filter(r => r.fav), o = saved.filter(r => !r.fav), l = [...f, ...o];
     if (!l.length) return void ($('av').innerHTML = '<p>Nothing saved yet. Open any recipe and tap Save, or tap the heart on its picture to make it a favorite.</p><button class="b go" data-find>Find a recipe</button>');
@@ -69,6 +73,18 @@ ${g('sent').length ? `<h3>Waiting for an answer</h3><ul class="fl">${g('sent').m
       $('av').innerHTML = head + (l.length ? `<h3>${l.length} saved recipe${l.length > 1 ? 's' : ''}</h3>${tiles(l)}` : `<p>${esc(f.name)} has not saved any recipes yet.</p>`) + (acts.length ? `<h3>Lately</h3>${rows(acts, f.name)}` : '') + foot;
     } catch { if (view === 'friend') $('av').innerHTML = head + '<p>Their recipes did not load. Try again in a moment.</p>' + foot; }
   }
+  // ---------- Contact ----------
+  const KINDS = { idea: 'Idea', problem: 'Something is wrong', other: 'Something else' }, KIND = { idea: 'Idea', problem: 'Problem', other: 'Message' };
+  const HINT = { idea: 'What would make the app better for you?', problem: 'What did you tap, and what happened?', other: 'Say hello, ask a question or tell us what you like.' };
+  let kind = 'idea', draft = '';
+  const said = (m, by) => `<li class="msg"><div><small>${KIND[m.kind]}, ${ago(m.at)}</small>${by || ''}<p>${esc(m.body)}</p>${m.reply ? `<div class="ans"><small>Reply, ${ago(m.replied_at)}</small><p>${esc(m.reply)}</p></div>` : ''}`;
+  async function drawContact() {
+    const old = () => mail.length ? `<h3>Your messages</h3><ul class="fl">${mail.map(m => said(m) + '</div></li>').join('')}</ul>` : '';
+    $('av').innerHTML = `<h3>Send us your feedback</h3><form id="cf"><div class="chips" role="radiogroup" aria-label="What is it about?">${Object.entries(KINDS).map(([k, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${kind === k}" aria-pressed="${kind === k}">${t}</button>`).join('')}</div><label class="f">Your message<textarea class="in" id="cm" rows="5" maxlength="2000" required placeholder="${HINT[kind]}">${esc(draft)}</textarea></label><br><button class="b go" id="cgo">Send</button></form><p class="fine">Only the person who runs this app sees your message, with your name and email. Replies show up on this page.</p><div id="cold">${old()}</div>`;
+    try { mail = await ok(sb.from('feedback').select('id,kind,body,at,reply,replied_at').eq('user_id', uid()).order('id', { ascending: false }).limit(30)); if (view !== 'contact') return; $('cold').innerHTML = old(); const last = mail.map(m => m.replied_at || '').sort().pop(); if (last) try { localStorage.setItem(SEEN, last); } catch {} corner(); }
+    catch (e) { if (view === 'contact' && missingSetup(e)) $('av').innerHTML = X.isOwner ? '<p class="warn">One step left for you as the owner: run upgrade-feedback.sql once in the Supabase SQL Editor. It switches on messages.</p>' : '<p>Messages are not switched on yet. Check back soon.</p>'; }
+  }
+  const inboxHTML = () => inbox.length ? `<h3>Messages</h3><ul class="fl">${inbox.map(m => said(m, `<b>${esc(m.name || m.email)}</b><small><a href="mailto:${encodeURIComponent(m.email)}">${esc(m.email)}</a></small>`) + (m.done ? '' : `<form data-reply="${m.id}"><textarea class="in" rows="2" maxlength="2000" aria-label="Reply to ${esc(m.name || m.email)}" placeholder="Write a reply"></textarea><div class="row"><button class="b go">Send reply</button><button class="b" type="button" data-done="${m.id}">Mark as done</button></div></form>`) + '</div></li>').join('')}</ul>` : '';
   // Owner only. The database refuses these two calls for anyone else, so hiding the tab is not what protects them.
   let people = [], who = null;
   const adminFail = e => missingSetup(e) ? '<p class="warn">One step left: run upgrade-admin.sql once in the Supabase SQL Editor.</p>' : e?.code === '42501' ? '<p>Only the owner can see this.</p>' : '<p>This did not load. Try again in a moment.</p>';
@@ -77,9 +93,9 @@ ${g('sent').length ? `<h3>Waiting for an answer</h3><ul class="fl">${g('sent').m
   async function drawAdmin() {
     if (!people.length) $('av').innerHTML = '<p>Loading…</p>';
     try {
-      const [u, acts] = await Promise.all([ok(sb.rpc('admin_users')), ok(sb.rpc('admin_activity'))]); if (view !== 'admin') return; people = u;
+      const [u, acts] = await Promise.all([ok(sb.rpc('admin_users')), ok(sb.rpc('admin_activity')), ok(sb.rpc('admin_feedback')).then(l => { inbox = l; corner(); }).catch(e => { inbox = []; note(missingSetup(e) ? 'To receive messages from people, run upgrade-feedback.sql once in the Supabase SQL Editor.' : ''); })]); if (view !== 'admin' || typing()) return; people = u;
       const week = Date.now() - 6048e5, fresh = u.filter(x => new Date(x.joined) > week).length, active = u.filter(x => x.last_seen && new Date(x.last_seen) > week).length;
-      $('av').innerHTML = `<p><b>${plural(u.length, 'account')}</b>, ${fresh} new and ${active} active in the last 7 days.</p><h3>People</h3><ul class="fl">${u.map(x => `<li class="tap"><button data-person="${x.id}">${face({ name: x.name || x.email, avatar: x.avatar })}<span><b>${esc(x.name || x.email)}</b><small>Joined ${ago(x.joined)}, last seen ${x.last_seen ? ago(x.last_seen) : 'never'}</small><small>${x.saved} saved, ${x.cooked} cooked, ${x.shared} shared</small></span></button></li>`).join('')}</ul><h3>Latest activity</h3>${feedRows(acts, true)}`;
+      $('av').innerHTML = `<p><b>${plural(u.length, 'account')}</b>, ${fresh} new and ${active} active in the last 7 days.</p>${inboxHTML()}<h3>People</h3><ul class="fl">${u.map(x => `<li class="tap"><button data-person="${x.id}">${face({ name: x.name || x.email, avatar: x.avatar })}<span><b>${esc(x.name || x.email)}</b><small>Joined ${ago(x.joined)}, last seen ${x.last_seen ? ago(x.last_seen) : 'never'}</small><small>${x.saved} saved, ${x.cooked} cooked, ${x.shared} shared</small></span></button></li>`).join('')}</ul><h3>Latest activity</h3>${feedRows(acts, true)}`;
     } catch (e) { if (view === 'admin') $('av').innerHTML = adminFail(e); }
   }
   async function drawPerson() {
@@ -116,11 +132,16 @@ ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved 
   }
   $('acct').onclick = () => { note(); if (friends.some(f => f.state === 'asks')) view = 'friends'; else if (view === 'friend') view = 'friends'; else if (view === 'person') view = 'admin'; draw(); A.showModal(); A.scrollTop = 0; load(); };
   A.addEventListener('change', async e => { try { if (e.target.id === 'avf' && e.target.files[0]) { note('Saving your picture…'); await setPic(e.target.files[0]); } if (e.target.id === 'shr') { const v = e.target.checked; await ok(sb.from('profiles').update({ share_saved: v }).eq('user_id', uid())); prof.share_saved = v; note(v ? 'Friends can see your saved recipes and activity.' : 'Friends can no longer see your saved recipes and activity.'); } } catch (x) { note(why(x)); draw(); } });
-  A.addEventListener('submit', async e => { e.preventDefault(); if (e.target.id === 'af') try { await setName($('an').value); } catch (x) { note(why(x)); } });
+  A.addEventListener('submit', async e => { e.preventDefault(); if (e.target.id === 'af') try { await setName($('an').value); } catch (x) { note(why(x)); }
+    if (e.target.id === 'cf') { const body = $('cm').value.trim(); if (!body) return; $('cgo').disabled = true; note('Sending…'); try { await ok(sb.from('feedback').insert({ kind, body })); draft = ''; await drawContact(); note('Sent. Thank you! If there is a reply, it shows up here.'); } catch (x) { note(x?.code === 'P0429' ? 'You have sent 10 messages today. Try again tomorrow.' : why(x)); $('cgo').disabled = false; } }
+    if (e.target.dataset.reply) { const t = e.target.querySelector('textarea'), v = t.value.trim(); if (!v) return t.focus(); const b = e.target.querySelector('.go'); b.disabled = true; try { await ok(sb.rpc('answer_feedback', { msg: +e.target.dataset.reply, answer: v })); t.value = ''; await drawAdmin(); note('Reply sent. They see it on their Contact page.'); } catch (x) { note(why(x)); b.disabled = false; } } });
+  A.addEventListener('input', e => { if (e.target.id === 'cm') draft = e.target.value; });
   A.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
     try {
       if (D.tab) { view = D.tab; note(); draw(); }
+      if (D.kind) { kind = D.kind; for (const x of A.querySelectorAll('[data-kind]')) { x.setAttribute('aria-checked', x === b); x.setAttribute('aria-pressed', x === b); } $('cm').placeholder = HINT[kind]; $('cm').focus(); }
+      if (D.done) { b.disabled = true; await ok(sb.rpc('answer_feedback', { msg: +D.done })); b.closest('form').remove(); await drawAdmin(); note('Marked as done.'); }
       if (D.ar) openRecipe(list[+D.ar]);
       if (D.ref) { const r = findDish(D.ref); if (r) openRecipe(r); }
       if ('find' in D) { A.close(); tab('recipes'); mode('all'); scrollTo(0, 0); }
@@ -138,6 +159,10 @@ ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved 
       if (b.id === 'adel') { if (!D.sure) { D.sure = 1; b.textContent = 'Tap again to delete everything'; return; } b.disabled = true; await ok(sb.rpc('delete_me')); await sb.auth.signOut({ scope: 'local' }); }
     } catch (x) { note(why(x)); b.disabled = false; }
   });
+
+  // The link at the end of every page.
+  const foot = document.createElement('p'); foot.className = 'ctc'; foot.innerHTML = 'Ideas or problems? <button class="lnk">Send feedback</button>'; document.querySelector('main').append(foot);
+  foot.querySelector('button').onclick = () => { note(); view = 'contact'; draw(); A.showModal(); A.scrollTop = 0; };
 
   // ---------- Hooks into the recipe sheet ----------
   const isFav = r => saved.some(s => idOf(s) === idOf(r) && s.fav);
