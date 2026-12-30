@@ -1,0 +1,70 @@
+z359 < o6 | t=Tomato and egg stir-fry | y=Entree
+o21 < n19
+u105 < o22 n32
+u103 < n29
+e137 < e304 | t=Pizza sauce
+o37 < e200
+e183 < o36 | t=Guacamole
+o33 < e22
+o30 < e334
+e158 < o27
+u13 < o16 e179 | t=Greek salad (horiatiki)
+z262 < e303
+z209 < e234
+z180 < z16
+z372 < z47 z371 | t=Steamed egg custard
+z370 < z32 | t=Microwave steamed egg
+u372 < o20 n30 | t=Rice and peas with coconut milk
+z118 < z105
+u287 < z172 z173 | t=Red-braised pork (hong shao rou) | z=红烧肉
+z126 < u31
+u179 < z114 n24 | t=Taiwanese braised pork rice (lu rou fan) | z=卤肉饭
+u19 < o39 e423 | t=Turkish red lentil soup (mercimek)
+u55 < e32
+o11 < e331
+u108 < s1 | t=Chicken and three-potato soup (ajiaco)
+u304 < s18 | t=Lemon chicken and rice soup (avgolemono)
+u115 < s16 | t=Spinach and feta pie (spanakopita)
+u63 < s12 | t=Beef empanadas
+e64 < o0 | t=Spaghetti carbonara
+z67 < e410
+u86 < e217 | t=Lasagna bolognese
+o15 < e354 u409
+u51 < z264 | t=Japanese beef bowl (gyudon)
+u77 < e402
+e91 < e307
+u29 < o43 | t=Beef and potato stir-fry (lomo saltado)
+e228 < u166 | c=Lithuania | t=Lithuanian cold beet soup
+u69 < e430
+e380 < o14 | t=Spanish tortilla (potato omelette)
+e277 < u10 | t=Paella valenciana
+u379 < e445 | t=Zurich-style veal in cream sauce
+u14 < e298 | t=Beef pho (pho bo)
+e7 < u60 | c=Austria
+z284 < e335
+e262 < e264
+e281 < o25 | t=Fluffy pancakes
+u59 < e351
+u300 < e319 | t=Galician octopus (pulpo a feira)
+u109 < e324
+e376 < u45
+z86 < e201
+e59 < z211 | t=Butter chicken
+e255 < z253
+u39 < z254
+u131 < e36
+e215 < e247
+u100 < o42 n27 | t=Spiced red lentils (misir wat)
+u83 < e101
+u139 < e153
+e379 < e288
+z17 < z153
+z9 < u288
+z100 < z101
+u89 < z260 | t=Dumplings (jiaozi) | z=饺子
+z177 < e185 | t=Crispy sweet and sour pork (guo bao rou)
+o44 < e51 | t=Brigadeiro (chocolate fudge balls)
+e150 < u129 | t=Finnish salmon soup (lohikeitto)
+u138 < e392 | t=Belgian beef and beer stew (stoofvlees)
+u81 < e300
+o26 < e428

@@ -58,7 +58,7 @@ const breaks = (S, name) => {
   });
 };
 // Library records are compact. This opens one up into the shape the rest of the app uses.
-const expand = r => ({ id: r.id, title: r.t, zh: r.z || '', country: r.c, type: r.y, minutes: r.m, servings: r.s, pic: r.h ? r.id : '', steps: r.p, also: r.x || [], orig: r.o, mins: r.v, prot: r.g || 0, raw: !!r.w, added: r.a || '',
+const expand = r => ({ id: r.id, was: r.k || [], title: r.t, zh: r.z || '', country: r.c, type: r.y, minutes: r.m, servings: r.s, pic: r.h ? r.id : '', steps: r.p, also: r.x || [], orig: r.o, mins: r.v, prot: r.g || 0, raw: !!r.w, added: r.a || '',
   ingredients: r.i.map(i => typeof i[0] === 'string' ? { ...parseIng(i[0]), k: i[1] || core(parseIng(i[0]).n), unk: !!i[2] } : { q: i[0], u: i[1], n: i[2], k: i[3], unk: !!i[4] }) });
 // With a diet or allergy set, a recipe with an ingredient the app does not recognise is hidden rather than risked.
 let fitSig = '', fitMap = new Map();

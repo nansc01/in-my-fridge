@@ -11,6 +11,12 @@ R=json.loads(S.read_text()); TYPES={'Entree','Dessert','Noodles and rice','Soup'
 COUNTRIES={r['c'] for r in R}; KEYS={i[3] for r in R for i in r['i'] if len(i)>3}
 norm=lambda t:re.sub(r'[^a-z]','',re.sub(r'\(.*?\)|\b(quick|easy|simple|homemade|classic)\b','',t.lower())); inside=lambda t:{re.sub('[^a-z]','',x) for x in re.findall(r'\((.*?)\)',t.lower())}
 have={norm(r['t']):r['t'] for r in R}; have.update({k:r['t'] for r in R for k in inside(r['t'])})
+have.update({k:t for t in json.loads((C/'dupes_titles.json').read_text()).values() for k in {norm(t)}|inside(t)})  # repeats removed earlier stay out
+BASIC={'salt','oil','water','pepper','black pepper','sugar','olive oil','garlic','onion','butter'}
+foods=lambda l:{i[3].lower() for i in l if len(i)>3}-BASIC
+def twin(c,y,I):  # same country with nearly the same ingredients is most likely the same dish under another name
+    a=foods(I); b=[(len(a&foods(r['i']))/len(a|foods(r['i'])),r['t']) for r in R if r['c']==c and len(foods(r['i']))>2] if len(a)>2 else []
+    return max(b,default=(0,''))
 U='g|kg|ml|l|litres?|tbsp|tsp|cups?|cans?|cloves?|bunch|handful|piece|pinch|sprigs?|head|stalks?|slices|sheet'
 HIDDEN={'egg':r'\beggs?\b','peanuts':'peanut','sesame seeds':'sesame|tahini','shrimp':r'shrimp|prawn','crab':r'\bcrab','oysters':'oyster','milk':r'(?<!coconut )\bmilk\b|(?<!coconut )\bcream\b|cheese|yogh?urt','butter':r'(?<!peanut )\bbutter\b','fish':r'\bfish\b|fish sauce|anchov','flour':r'\bflour|breadcrumb|\bbread\b|pasta|couscous','soy sauce':'soy sauce','nuts':'walnut|almond|cashew|pistachio|pine nut|hazelnut','pork':r'\bpork\b|bacon|\bham\b|lard'}
 MEAT=[(r'chicken(?! (stock|broth|bouillon))|turkey|duck','165°F'),(r'ground (beef|pork|lamb)|sausage','160°F')]
@@ -32,6 +38,9 @@ for k in range(0,len(L),3):
         if not q: say('no amount in "'+a+'"'); continue
         key=key or q[3]; I.append([float(q[1]) if '.' in q[1] else int(q[1]),q[2] or '',q[3],key])
         if key not in KEYS: say(f'WARN new food name "{key}"')
+    s2,o=twin(c,y,I)
+    if s2>=.75: say(f'nearly the same ingredients as {o}, choose another dish')
+    elif s2>=.55: say(f'WARN close to {o}, make sure it is a different dish')
     p=[x.strip() for x in L[k+2].split('|')]; txt=' '.join(p); full=txt.lower(); names=' '.join(i[2]+' '+i[3] for i in I).lower()
     if not 3<=len(p)<=10: say(f'{len(p)} steps, want 3 to 10')
     if re.search('[—–]',L[k]+L[k+1]+txt): say('no long dashes')

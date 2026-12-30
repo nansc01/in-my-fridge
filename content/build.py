@@ -118,6 +118,7 @@ RAW=re.compile(r'kibbeh nayyeh|kitfo|tartare|ceviche|crudo|carpaccio|sashimi|sus
 for r in out+add:
     if RAW.search(r['t']): r['w']=1
 final=[r for r in out if r['id'] not in drop]+add
+import sys; sys.path.insert(0,str(__import__('pathlib').Path(__file__).resolve().parent)); from dedupe import apply; final=apply(final)
 json.dump(final,open(C+'draft.json','w'),ensure_ascii=False)
 json.dump([{k:v for k,v in r.items() if k!='_d'} for r in final],open(S+'recipes.json','w'),ensure_ascii=False,separators=(',',':'))
 import collections

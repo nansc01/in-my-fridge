@@ -31,7 +31,7 @@
   // Someone else's recipe is never trusted as it is: library dishes come from this app's own copy, and the rest is rebuilt field by field.
   const fromFriend = d => { try { const r = JSON.parse(d.json), own = LIB.find(x => x.id === r.id); if (own) return { ...own, fav: !!r.fav }; const c = clean({ ...r, cid: r.cid || r.id || r.title }, '', ''); return c && { ...c, uid: '', by: '', zh: String(r.zh || '').slice(0, 40), ai: !!r.ai, fav: !!r.fav }; } catch { return null; } };
   const tiles = l => { list = l; return `<div class="grid">${l.map((r, i) => `<button class="c" data-ar="${i}"><span class="im">${pic(r)}</span><h3>${r.fav ? '<i class="hrt">♥</i> ' : ''}${esc(r.title)}</h3><small>${esc(sub(r))}</small></button>`).join('')}</div>`; };
-  const findDish = ref => ref && ([...saved, ...posts, ...LIB].find(r => String(idOf(r)) === ref));
+  const findDish = ref => ref && (([...saved, ...posts, ...LIB].find(r => String(idOf(r)) === ref) || LIB.find(r => r.was.includes(ref))));
   const rows = (l, who) => l.length ? `<ul class="fl">${l.map(x => { const d = x.kind !== 'friend' && findDish(x.ref); return `<li>${icon(x.kind)}<div><span>${who ? `<b>${esc(who)}</b> ${VERB[x.kind].toLowerCase()}` : VERB[x.kind]} ${d ? `<button class="lnk" data-ref="${esc(x.ref)}">${esc(x.title)}</button>` : `<b>${esc(x.title)}</b>`}</span><small>${ago(x.at)}</small></div></li>`; }).join('')}</ul>` : '';
 
   // ---------- The sheet ----------
