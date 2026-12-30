@@ -101,4 +101,4 @@ revoke execute on function public.is_owner(), public.use_ai(int), public.ai_left
 grant execute on function public.is_owner(), public.use_ai(int), public.ai_left(), public.delete_me() to authenticated;
 
 -- After this, run upgrade-friends.sql the same way for pictures, activity and friends.
--- Then run upgrade-admin.sql, upgrade-feedback.sql and upgrade-ai-limits.sql.
+-- Then run upgrade-admin.sql, upgrade-feedback.sql, upgrade-community.sql and upgrade-ai-limits.sql.

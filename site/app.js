@@ -51,7 +51,7 @@ const sub = r => [country(r), type(r), r.minutes ? r.minutes + ' min' : ''].filt
 const need = (r, max = 3) => { const m = missing(S, r).map(i => i.k || i.n); return !m.length ? '<small class="ok">You have everything</small>' : `<small class="mis"><b>Missing ${m.length}:</b> ${esc(m.slice(0, max).join(', '))}${m.length > max ? ` and ${m.length - max} more` : ''}</small>`; };
 const POOL = new Map(); let pid = 0;
 const ref = r => { const k = 'r' + ++pid; POOL.set(k, r); return k; };
-const card = r => `<button class="c" data-r="${ref(r)}"><span class="im">${pic(r)}</span><h3>${esc(r.title)}</h3>${r.zh ? `<small>${esc(r.zh)}</small>` : ''}<small>${esc(sub(r))}</small>${r.by ? `<small>Shared by ${esc(r.by)}</small>` : ''}${r.idea ? `<small>${esc(r.why)}</small><small>${r.need.length ? 'Need ' + esc(r.need.join(', ')) : 'You have everything'}</small>` : usesUp(r) + need(r)}</button>`;
+const card = r => `<button class="c" data-r="${ref(r)}"><span class="im">${pic(r)}</span><h3>${esc(r.title)}</h3>${r.zh ? `<small>${esc(r.zh)}</small>` : ''}<small>${esc(sub(r))}</small>${r.by ? `<small>Shared by ${esc(r.by)}</small>` : ''}${r.uid && window.tallyOf ? tallyOf(r) : ''}${r.idea ? `<small>${esc(r.why)}</small><small>${r.need.length ? 'Need ' + esc(r.need.join(', ')) : 'You have everything'}</small>` : usesUp(r) + need(r)}</button>`;
 // Shortens text at the end of a sentence or word, never in the middle of one.
 const neat = (t, max) => { t = String(t || '').trim(); if (t.length >= max) { const c = t.slice(0, max), e = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! ')); t = e > max * .4 ? c.slice(0, e + 1) : c.replace(/[\s,;]+\S*$/, '') + '…'; } return t && !/[.!?…]$/.test(t) ? t + '.' : t; };
 const big = (r, why) => `<button class="big" data-r="${ref(r)}">${pic(r)}<span><span class="d">${esc(r.title)}</span>${r.zh ? `<small>${esc(r.zh)}</small>` : ''}<small>${esc(sub(r))}</small>${why ? `<small class="why">${esc(why)}</small>` : ''}${usesUp(r)}${need(r, 4)}</span></button>`;
@@ -404,7 +404,7 @@ ${r0.orig ? `<div class="row"><button class="b" data-zh>${zhView ? 'Show in Engl
 <section class="sec"><h2>Steps</h2><ol class="stp">${(zhView && r.orig || r.steps).map((s, i) => { const w = !zhView && r.mins?.[i] > 2 ? [0, r.mins[i]] : null, m = s.match(/(\d+)(?:\s*(?:to|-|–|~)\s*\d+)?\s*(?:min|分钟)/) || w; return `<li><button data-done aria-label="Mark step ${i + 1} done"></button><p${/[\u3400-\u9fff]/.test(s) ? ' lang="zh"' : ''}>${esc(upper(s))}</p>${m ? `<button class="t" data-t="${m[1]}">Start ${m[1]} min timer</button>` : ''}</li>`; }).join('')}</ol>${r.tip ? `<p><b>Tip:</b> ${esc(r.tip)}</p>` : ''}</section>
 <section class="sec"><h2>Read other versions</h2><div class="row"><a class="b vid" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(r.title + ' recipe blog')}">Food blogs</a>${r.zh ? `<a class="b vid" href="https://www.xiaohongshu.com/search_result?keyword=${kw}" target="_blank" rel="noopener noreferrer">RedNote</a><a class="b vid" href="https://www.xiachufang.com/search/?keyword=${kw}" target="_blank" rel="noopener noreferrer">Xiachufang</a>` : ''}</div></section>${safe(r) ? `<p class="${r.raw ? 'warn' : 'fine'}">${safe(r)}</p>` : ''}${credit(r0) ? `<p class="fine">${credit(r0)}</p>` : ''}
 ${mine ? '<div class="row"><button class="b" data-edit>Edit</button></div>' : ''}${db && (mine || owner && r.uid) && posts.some(p => p.cid === r.cid) ? '<div class="row"><button class="b" data-del>Delete from community</button></div>' : ''}</div><div class="act"><p id="dsay" role="status"></p><button class="b go" data-plan>Plan this dish</button><button class="b" id="ds">${isSaved(r) ? 'Saved' : 'Save'}</button></div>`;
-  ingr(); if (!rd.open) rd.showModal(); rd.scrollTop = 0; window.onOpenRecipe?.(r);
+  ingr(); if (!rd.open) rd.showModal(); rd.scrollTop = 0; window.onOpenRecipe?.(r); window.recipeTalk?.(r);
 }
 const LS = 'fridge1saved';
 async function save(r, off) {
@@ -599,7 +599,7 @@ Reply with only JSON: {"currency":"USD","items":[{"id":0,"prices":[{"store":"","
 
 // ---------- Suggestions while typing ----------
 // Each box says what it suggests. Ingredients work per comma (fridge) or per line (recipe form).
-const SG = { ing: 'ingredient', fi: 'ingredient', fn: 'dish', tq: 'dish', q: 'both', cq: 'ingredient' };
+const SG = { ing: 'ingredient', fi: 'ingredient', fn: 'dish', tq: 'dish', q: 'both', cq: 'ingredient', pt: 'dish' };
 let foods = null, sgBox = null, sgList = [], sgAt = -1;
 const foodList = () => {
   if (foods && foods.lib === LIB.length) return foods; const n = new Map(), z = {};
@@ -759,13 +759,14 @@ fetch('recipes.json').then(r => r.json()).then(l => { LIB = l.map(expand); draw(
   const use = n => window.claude?.use ? claude.use(n).catch(() => null) : Promise.resolve(null);
   use('sample').then(async s => { sample = s; if (!s) return; try { if ((await s.limits()).images) $('picL').hidden = false; } catch {} });
   use('mcp').then(x => { mcp = x; calButtons(); }); use('downloads').then(x => { downloads = x; calButtons(); });
-  const [D, U] = await Promise.all([use('db'), use('user')]), off = () => { commState = 'off'; drawCommunity(); };
+  const [D, U] = await Promise.all([use('db'), use('user')]), off = () => { commState = 'off'; drawCommunity(); if (!me) window.communityOff?.(); };
   if (!D || !U) return off();
   try {
     const id = await U.id(); if (!id) return off(); db = D; me = id; owner = await U.isOwner().catch(() => false) || false;
     col = D.collection('data/users/' + id);
+    use('assets').then(assets => { window.communityReady = { assets }; window.startCommunity?.(assets); });
     col.onSnapshot(q => { saved = q.docs.map(x => x.data()).sort((a, b) => b.at - a.at).flatMap(x => { try { const r = JSON.parse(x.json); return r.title && r.ingredients && r.steps ? [r] : []; } catch { return []; } }); draw(); }, () => {});
-    D.collection('community').onSnapshot(q => { commState = 'on'; posts = q.docs.flatMap(x => { const v = x.data(); try { return JSON.parse(v.json).map(r => clean(r, x.id, v.name)).filter(Boolean); } catch { return []; } }).sort((a, b) => b.at - a.at); drawCommunity(); }, off);
+    D.collection('community').onSnapshot(q => { commState = 'on'; posts = q.docs.flatMap(x => { const v = x.data(); try { return JSON.parse(v.json).map(r => clean(r, x.id, v.name)).filter(Boolean); } catch { return []; } }).sort((a, b) => b.at - a.at); drawCommunity(); window.loadTallies?.(); }, off);
     const doc = D.collection('data/users/' + id + '/lists/kitchen').doc('main');
     doc.onSnapshot(s => { cloud = doc; if (!s.exists) { if (S.at && !s.metadata?.fromCache) sync(); return; } const v = s.data(); if (v.at > S.at) { try { const o = JSON.parse(v.json); for (const k of SYNC) if (k in o) S[k] = o[k]; S.fz1 = !!o.fz1; S.at = v.at; store(); fields(); if (!S.sample && /sample/.test($('fsay').textContent)) $('fsay').textContent = ''; draw(); } catch {} } }, () => {});
   } catch { col = null; }

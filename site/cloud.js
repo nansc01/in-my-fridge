@@ -71,7 +71,7 @@
     if (started) return; started = true; me = u;
     try { if (localStorage.getItem(WHO) !== u.id) { forget(); localStorage.setItem(WHO, u.id); } } catch {}
     gate.hidden = true; el('app').hidden = false; el('acct').hidden = false; text('acct', (nameOf() || u.email)[0].toUpperCase()); user.isOwner().then(o => { window.ACCOUNT.isOwner = o; }, () => {});
-    const s = document.createElement('script'); s.src = 'app.js'; s.onload = () => { if (!el('fby').value) el('fby').value = nameOf(); const a = document.createElement('script'); a.src = 'account.js'; document.body.append(a); }; document.body.append(s);
+    const s = document.createElement('script'); s.src = 'app.js'; s.onload = () => { if (!el('fby').value) el('fby').value = nameOf(); const a = document.createElement('script'); a.src = 'account.js'; const c = document.createElement('script'); c.src = 'community.js'; document.body.append(c, a); }; document.body.append(s);
   }
   let how = 'up';
   const FACE = { up: ['Create your account', 'Create account', 'new-password'], in: ['Welcome back', 'Sign in', 'current-password'], forgot: ['Reset your password', 'Email me a link', ''], fresh: ['Choose a new password', 'Save password', 'new-password'] };

@@ -22,8 +22,8 @@
   }
   // Messages: the owner's badge counts unanswered ones, everyone else's counts new replies.
   const SEEN = 'fridge-reply-seen', seen = () => { try { return localStorage.getItem(SEEN) || ''; } catch { return ''; } }, typing = () => [...A.querySelectorAll('textarea')].some(t => t.value.trim());
-  const news = () => X.isOwner ? inbox.filter(m => !m.done).length : 0, replies = () => mail.filter(m => m.reply && m.replied_at > seen()).length;
-  async function post() { try { mail = await ok(sb.from('feedback').select('id,kind,body,at,reply,replied_at').eq('user_id', uid()).order('id', { ascending: false }).limit(30)); if (X.isOwner) inbox = await ok(sb.rpc('admin_feedback')); corner(); } catch {} }
+  const news = () => X.isOwner ? inbox.filter(m => !m.done).length + flagged.length : 0, replies = () => mail.filter(m => m.reply && m.replied_at > seen()).length;
+  async function post() { try { mail = await ok(sb.from('feedback').select('id,kind,body,at,reply,replied_at').eq('user_id', uid()).order('id', { ascending: false }).limit(30)); if (X.isOwner) { inbox = await ok(sb.rpc('admin_feedback')); flagged = await ok(sb.rpc('admin_reports')); } corner(); } catch { corner(); } }
   function corner() { const n = friends.filter(f => f.state === 'asks').length + news() + replies(); $('acct').innerHTML = (prof?.avatar && SAFE.test(prof.avatar) ? `<img src="${prof.avatar}" alt="">` : esc((prof?.name || X.name() || X.me.email)[0].toUpperCase())) + (n ? `<em>${n}</em>` : ''); $('acct').setAttribute('aria-label', 'Your account' + (n ? `, ${n} new` : '')); }
   const log = async (kind, title, ref = '') => { if (!ready) return; try { await ok(sb.from('activity').insert({ kind, title: String(title).slice(0, 90), ref: String(ref).slice(0, 120) })); } catch {} };
 
@@ -86,16 +86,16 @@ ${g('sent').length ? `<h3>Waiting for an answer</h3><ul class="fl">${g('sent').m
   }
   const inboxHTML = () => inbox.length ? `<h3>Messages</h3><ul class="fl">${inbox.map(m => said(m, `<b>${esc(m.name || m.email)}</b><small><a href="mailto:${encodeURIComponent(m.email)}">${esc(m.email)}</a></small>`) + (m.done ? '' : `<form data-reply="${m.id}"><textarea class="in" rows="2" maxlength="2000" aria-label="Reply to ${esc(m.name || m.email)}" placeholder="Write a reply"></textarea><div class="row"><button class="b go">Send reply</button><button class="b" type="button" data-done="${m.id}">Mark as done</button></div></form>`) + '</div></li>').join('')}</ul>` : '';
   // Owner only. The database refuses these two calls for anyone else, so hiding the tab is not what protects them.
-  let people = [], who = null;
+  let people = [], who = null, flagged = [];
   const adminFail = e => missingSetup(e) ? '<p class="warn">One step left: run upgrade-admin.sql once in the Supabase SQL Editor.</p>' : e?.code === '42501' ? '<p>Only the owner can see this.</p>' : '<p>This did not load. Try again in a moment.</p>';
   const feedRows = (l, named) => l.length ? `<ul class="fl">${l.map(x => `<li>${icon(x.kind)}<div><span>${named ? `<b>${esc(x.name)}</b> ${VERB[x.kind].toLowerCase()}` : VERB[x.kind]} <b>${esc(x.title)}</b></span><small>${ago(x.at)}</small></div></li>`).join('')}</ul>` : '<p>No activity yet.</p>';
   const plural = (n, w) => `${n} ${w}${+n === 1 ? '' : 's'}`;
   async function drawAdmin() {
     if (!people.length) $('av').innerHTML = '<p>Loading…</p>';
     try {
-      const [u, acts] = await Promise.all([ok(sb.rpc('admin_users')), ok(sb.rpc('admin_activity')), ok(sb.rpc('admin_feedback')).then(l => { inbox = l; corner(); }).catch(e => { inbox = []; note(missingSetup(e) ? 'To receive messages from people, run upgrade-feedback.sql once in the Supabase SQL Editor.' : ''); })]); if (view !== 'admin' || typing()) return; people = u;
+      const [u, acts] = await Promise.all([ok(sb.rpc('admin_users')), ok(sb.rpc('admin_activity')), ok(sb.rpc('admin_feedback')).then(l => { inbox = l; corner(); }).catch(e => { inbox = []; note(missingSetup(e) ? 'To receive messages from people, run upgrade-feedback.sql once in the Supabase SQL Editor.' : ''); }), ok(sb.rpc('admin_reports')).then(l => { flagged = l; corner(); }).catch(() => { flagged = []; })]); if (view !== 'admin' || typing()) return; people = u;
       const week = Date.now() - 6048e5, fresh = u.filter(x => new Date(x.joined) > week).length, active = u.filter(x => x.last_seen && new Date(x.last_seen) > week).length;
-      $('av').innerHTML = `<p><b>${plural(u.length, 'account')}</b>, ${fresh} new and ${active} active in the last 7 days.</p>${inboxHTML()}<h3>People</h3><ul class="fl">${u.map(x => `<li class="tap"><button data-person="${x.id}">${face({ name: x.name || x.email, avatar: x.avatar })}<span><b>${esc(x.name || x.email)}</b><small>Joined ${ago(x.joined)}, last seen ${x.last_seen ? ago(x.last_seen) : 'never'}</small><small>${x.saved} saved, ${x.cooked} cooked, ${x.shared} shared</small></span></button></li>`).join('')}</ul><h3>Latest activity</h3>${feedRows(acts, true)}`;
+      $('av').innerHTML = `<p><b>${plural(u.length, 'account')}</b>, ${fresh} new and ${active} active in the last 7 days.</p>${window.reportsHTML?.(flagged) || ''}${inboxHTML()}<h3>People</h3><ul class="fl">${u.map(x => `<li class="tap"><button data-person="${x.id}">${face({ name: x.name || x.email, avatar: x.avatar })}<span><b>${esc(x.name || x.email)}</b><small>Joined ${ago(x.joined)}, last seen ${x.last_seen ? ago(x.last_seen) : 'never'}</small><small>${x.saved} saved, ${x.cooked} cooked, ${x.shared} shared</small></span></button></li>`).join('')}</ul><h3>Latest activity</h3>${feedRows(acts, true)}`;
     } catch (e) { if (view === 'admin') $('av').innerHTML = adminFail(e); }
   }
   async function drawPerson() {
@@ -142,6 +142,8 @@ ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved 
       if (D.tab) { view = D.tab; note(); draw(); }
       if (D.kind) { kind = D.kind; for (const x of A.querySelectorAll('[data-kind]')) { x.setAttribute('aria-checked', x === b); x.setAttribute('aria-pressed', x === b); } $('cm').placeholder = HINT[kind]; $('cm').focus(); }
       if (D.done) { b.disabled = true; await ok(sb.rpc('answer_feedback', { msg: +D.done })); b.closest('form').remove(); await drawAdmin(); note('Marked as done.'); }
+      if (D.look) { A.close(); await window.openPostOf(D.look); }
+      if (D.okay) { b.disabled = true; await ok(sb.rpc('clear_report', { target: D.okay })); await drawAdmin(); note('Report cleared.'); }
       if (D.ar) openRecipe(list[+D.ar]);
       if (D.ref) { const r = findDish(D.ref); if (r) openRecipe(r); }
       if ('find' in D) { A.close(); tab('recipes'); mode('all'); scrollTo(0, 0); }
@@ -168,6 +170,7 @@ ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved 
   const isFav = r => saved.some(s => idOf(s) === idOf(r) && s.fav);
   let quiet = false, cooked = new Set();
   window.onSavedRecipe = (r, off) => { const h = $('dh'); if (h) h.setAttribute('aria-pressed', isFav(r)); if (!off && !quiet) log('saved', r.title, idOf(r)); if (A.open && view === 'mine') draw(); };
+  window.onCooked = (title, ref) => log('cooked', title, ref);
   window.onSharedRecipe = (r, had) => { if (!had) log('shared', r.title, idOf(r)); };
   window.onOpenRecipe = async r => {
     const cover = $('rd').querySelector('.cover'); cover.insertAdjacentHTML('beforeend', `<button class="heart" id="dh" aria-pressed="${isFav(r)}" aria-label="Favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.loved}"/></svg></button>`);
