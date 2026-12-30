@@ -51,7 +51,7 @@ AI starts switched off, and its buttons are hidden.
 5. Try a photo scan and a price estimate yourself first.
 
 ## Community: photos, likes and comments
-Run `upgrade-community.sql` once, after `upgrade-friends.sql` and `upgrade-admin.sql`. Members can then post photos of their cooking, and like and comment on posts and shared recipes. Reported posts show up in the Admin tab. You can delete any post or comment. Each person can post 10 photos and 60 comments a day. Photos are made small before they are saved, about 100 to 300 KB each, and are kept in the database, so the free 500 MB holds roughly 1,500 to 4,000 of them.
+Run `upgrade-community.sql` once, after `upgrade-friends.sql` and `upgrade-admin.sql`. Members can then post photos of their cooking, and like and comment on posts and shared recipes. Reported posts show up in the Admin tab. You can delete any post or comment. Anyone can block a person: the two stop seeing each other's posts, recipes and comments. As the admin you still see people who blocked you. Each person can post 10 photos and 60 comments a day. Photos are made small before they are saved, about 100 to 300 KB each, and are kept in the database, so the free 500 MB holds roughly 1,500 to 4,000 of them.
 
 ## Contact tab
 Run `upgrade-feedback.sql` once, after `upgrade-friends.sql` and `upgrade-admin.sql`. People write from the Contact tab on their account page or the Send feedback link at the end of each page. Messages show up in the Admin tab, where you can reply. There is no email alert: a number on your account button shows unanswered messages.

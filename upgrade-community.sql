@@ -1,4 +1,4 @@
--- Community: cooking photos, likes, comments and reports.
+-- Community: cooking photos, likes, comments, reports and blocking.
 -- Run once in Supabase, after upgrade-friends.sql and upgrade-admin.sql: SQL Editor, New query, paste all of this, Run. Running it again is safe.
 
 create table if not exists public.dishes (
@@ -43,13 +43,62 @@ create table if not exists public.reports (
   primary key (target, user_id)
 );
 
+create table if not exists public.blocks (
+  user_id uuid not null references auth.users on delete cascade,
+  blocked uuid not null references auth.users on delete cascade,
+  at timestamptz not null default now(),
+  primary key (user_id, blocked), check (user_id <> blocked)
+);
+create index if not exists blocks_blocked on public.blocks (blocked);
+
 -- No direct access at all. The functions below are the only way in.
 alter table public.dishes enable row level security;
 alter table public.dish_photos enable row level security;
 alter table public.likes enable row level security;
 alter table public.comments enable row level security;
 alter table public.reports enable row level security;
-revoke all on public.dishes, public.dish_photos, public.likes, public.comments, public.reports from anon, authenticated;
+alter table public.blocks enable row level security;
+revoke all on public.dishes, public.dish_photos, public.likes, public.comments, public.reports, public.blocks from anon, authenticated;
+
+-- True when either of us blocked the other. The admin still sees people who blocked them, to be able to moderate.
+create or replace function public.is_blocked(who uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.blocks b where b.user_id = auth.uid() and b.blocked = who)
+    or exists (select 1 from public.blocks b where b.user_id = who and b.blocked = auth.uid()) and not public.is_owner()
+$$;
+revoke execute on function public.is_blocked(uuid) from public, anon;
+grant execute on function public.is_blocked(uuid) to authenticated;
+-- These narrow the existing rules, so shared recipes, names and pictures disappear too.
+drop policy if exists not_blocked on public.community;
+create policy not_blocked on public.community as restrictive for select to authenticated using (not public.is_blocked(user_id));
+drop policy if exists not_blocked on public.profiles;
+create policy not_blocked on public.profiles as restrictive for select to authenticated using (not public.is_blocked(user_id));
+
+-- Blocking ends a friendship. The other person is not told.
+create or replace function public.block_person(who uuid, blocked boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  if not block_person.blocked then delete from public.blocks b where b.user_id = me and b.blocked = who; return; end if;
+  if who is null or who = me or not exists (select 1 from auth.users u where u.id = who) then return; end if;
+  insert into public.blocks (user_id, blocked) values (me, who) on conflict do nothing;
+  delete from public.friendships f where f.a = least(me, who) and f.b = greatest(me, who);
+end $$;
+create or replace function public.my_blocks() returns table (id uuid, name text)
+language sql stable security definer set search_path = '' as $$
+  select b.blocked, coalesce(p.name, 'A home cook') from public.blocks b left join public.profiles p on p.user_id = b.blocked where b.user_id = auth.uid() order by b.at desc
+$$;
+-- A friend request between blocked people quietly goes nowhere.
+create or replace function public.no_blocked_friends() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.blocks b where b.user_id in (new.a, new.b) and b.blocked in (new.a, new.b)) then return null; end if;
+  return new;
+end $$;
+drop trigger if exists no_blocked_friends on public.friendships;
+create trigger no_blocked_friends before insert on public.friendships for each row execute function public.no_blocked_friends();
+revoke execute on function public.no_blocked_friends() from public, anon, authenticated;
 
 -- Whose post or recipe this is, or nothing if it is gone.
 create or replace function public.target_owner(t text) returns uuid
@@ -81,22 +130,22 @@ create or replace function public.dish_feed(before bigint default null, who uuid
   (id bigint, user_id uuid, name text, title text, body text, ref text, at timestamptz, likes bigint, liked boolean, comments bigint)
 language sql stable security definer set search_path = '' as $$
   select d.id, d.user_id, coalesce(p.name, 'A home cook'), d.title, d.body, d.ref, d.at,
-    (select count(*) from public.likes l where l.target = 'p:' || d.id),
+    (select count(*) from public.likes l where l.target = 'p:' || d.id and not public.is_blocked(l.user_id)),
     exists (select 1 from public.likes l where l.target = 'p:' || d.id and l.user_id = auth.uid()),
-    (select count(*) from public.comments c where c.target = 'p:' || d.id)
+    (select count(*) from public.comments c where c.target = 'p:' || d.id and not public.is_blocked(c.user_id))
   from public.dishes d left join public.profiles p on p.user_id = d.user_id
-  where (before is null or d.id < before) and (who is null or d.user_id = who) and (one is null or d.id = one)
+  where (before is null or d.id < before) and (who is null or d.user_id = who) and (one is null or d.id = one) and not public.is_blocked(d.user_id)
   order by d.id desc limit 10
 $$;
 
 create or replace function public.dish_photo(dish bigint) returns text
-language sql stable security definer set search_path = '' as $$ select p.data from public.dish_photos p where p.dish = dish_photo.dish $$;
+language sql stable security definer set search_path = '' as $$ select p.data from public.dish_photos p join public.dishes d on d.id = p.dish where p.dish = dish_photo.dish and not public.is_blocked(d.user_id) $$;
 
 -- Counts for shared recipes.
 create or replace function public.tallies(targets text[]) returns table (target text, likes bigint, liked boolean, comments bigint)
 language sql stable security definer set search_path = '' as $$
-  select t, (select count(*) from public.likes l where l.target = t), exists (select 1 from public.likes l where l.target = t and l.user_id = auth.uid()),
-    (select count(*) from public.comments c where c.target = t)
+  select t, (select count(*) from public.likes l where l.target = t and not public.is_blocked(l.user_id)), exists (select 1 from public.likes l where l.target = t and l.user_id = auth.uid()),
+    (select count(*) from public.comments c where c.target = t and not public.is_blocked(c.user_id))
   from (select distinct unnest(targets[1:500]) t) x
 $$;
 
@@ -105,17 +154,17 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); o uuid := public.target_owner(target);
 begin
   if me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
-  if o is null then raise exception 'This post is gone' using errcode = 'P0404'; end if;
+  if o is null or public.is_blocked(o) then raise exception 'This post is gone' using errcode = 'P0404'; end if;
   if liked then insert into public.likes (user_id, target, owner) values (me, set_like.target, o) on conflict do nothing;
   else delete from public.likes l where l.user_id = me and l.target = set_like.target; end if;
-  return (select count(*) from public.likes l where l.target = set_like.target);
+  return (select count(*) from public.likes l where l.target = set_like.target and not public.is_blocked(l.user_id));
 end $$;
 
 create or replace function public.dish_comments(target text) returns table (id bigint, user_id uuid, name text, body text, at timestamptz)
 language sql stable security definer set search_path = '' as $$
   select * from (select c.id, c.user_id, coalesce(p.name, 'A home cook'), c.body, c.at
     from public.comments c left join public.profiles p on p.user_id = c.user_id
-    where c.target = dish_comments.target order by c.id desc limit 200) x order by 1
+    where c.target = dish_comments.target and not public.is_blocked(c.user_id) order by c.id desc limit 200) x order by 1
 $$;
 
 create or replace function public.add_comment(target text, body text) returns bigint
@@ -123,7 +172,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); o uuid := public.target_owner(target); n bigint;
 begin
   if me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
-  if o is null then raise exception 'This post is gone' using errcode = 'P0404'; end if;
+  if o is null or public.is_blocked(o) then raise exception 'This post is gone' using errcode = 'P0404'; end if;
   perform pg_advisory_xact_lock(hashtext('talk' || me::text));
   if (select count(*) from public.comments c where c.user_id = me and c.at > now() - interval '1 day') >= 60 then raise exception 'Too many comments today' using errcode = 'P0429'; end if;
   insert into public.comments (user_id, target, owner, body) values (me, add_comment.target, o, btrim(add_comment.body)) returning id into n;
@@ -158,6 +207,7 @@ language sql stable security definer set search_path = '' as $$
     union all select 'reply', c.target, c.user_id, c.body, c.at from public.comments c where c.owner <> auth.uid() and c.user_id <> auth.uid() and c.at > since
       and exists (select 1 from public.comments m where m.target = c.target and m.user_id = auth.uid() and m.id < c.id)
   ) x left join public.profiles p on p.user_id = x.user_id left join public.dishes d on x.target = 'p:' || d.id
+  where not public.is_blocked(x.user_id) and (d.id is null or not public.is_blocked(d.user_id))
   order by x.at desc limit 30
 $$;
 
@@ -189,7 +239,7 @@ end $$;
 
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in
-    ('target_owner', 'post_dish', 'dish_feed', 'dish_photo', 'tallies', 'set_like', 'dish_comments', 'add_comment', 'delete_dish', 'delete_comment', 'community_news', 'report_post', 'admin_reports', 'clear_report') loop
+    ('target_owner', 'post_dish', 'dish_feed', 'dish_photo', 'tallies', 'set_like', 'dish_comments', 'add_comment', 'delete_dish', 'delete_comment', 'community_news', 'report_post', 'admin_reports', 'clear_report', 'block_person', 'my_blocks') loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
     if f::text not like '%target_owner%' then execute format('grant execute on function %s to authenticated', f); end if;
   end loop;

@@ -99,7 +99,7 @@
 
   // ---------- Account ----------
   // account.js draws the account sheet with these.
-  window.ACCOUNT = { sb, ok, why, conf: C, name: nameOf, isOwner: false, get me() { return me; }, set me(u) { me = u; } };
+  window.ACCOUNT = { sb, ok, refresh: () => refresh('community'), why, conf: C, name: nameOf, isOwner: false, get me() { return me; }, set me(u) { me = u; } };
   // An invite link survives signing up, then account.js asks about it.
   const inv = new URLSearchParams(location.search).get('friend');
   if (inv && /^[a-z0-9]{6,40}$/i.test(inv)) { try { sessionStorage.setItem('fridge-invite', inv); } catch {} history.replaceState(null, '', location.pathname); text('gnote', 'A friend invited you. Create an account or sign in to connect.'); }

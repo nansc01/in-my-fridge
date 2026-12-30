@@ -6,7 +6,19 @@
   const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const rid = r => `r:${r.uid}:${r.cid}`, faces = new Map(), tally = new Map(), photos = new Map();
   const say = e => e?.say || ({ P0429: 'That is the limit for today. Try again tomorrow.', P0404: 'This post is no longer here.', '23514': 'That could not be saved. Try a shorter text or another photo.' })[e?.code] || 'That did not go through. Check your connection and try again.';
-  let api = null, state = 'wait', view = 'cooking', list = [], more = false, news = [], open = null, talk = [], blob = null, link = null, turn = 0;
+  let api = null, state = 'wait', view = 'cooking', list = [], more = false, news = [], open = null, talk = [], blob = null, link = null, turn = 0, blocked = [];
+
+  // ---------- Blocking ----------
+  window.isBlocked = u => blocked.some(b => b.id === u);
+  const blockBtn = (id, name) => `<button class="lnk" data-block="${esc(id)}" data-name="${esc(name)}">Block${open?.by === id || !open ? ' ' + esc(name) : ''}</button>`;
+  window.blockBtn = blockBtn;
+  const loadBlocks = async () => { try { blocked = await api.blocks(); } catch { blocked = []; } };
+  async function setBlock(p, on) {
+    await api.block(p, on); await loadBlocks(); asked = ''; if (api.local) drawCommunity(); await web()?.refresh?.(); await window.onBlocked?.();
+    for (const d of document.querySelectorAll('dialog[open]')) if (on && d.id !== 'ad') d.close(); load(); loadNews(); loadTallies();
+  }
+  const people = () => { const m = $('md'); m.onclick = null; m.innerHTML = `<div class="sh"><div class="hd"><h2 id="mt">Blocked people</h2><button class="x" data-close aria-label="Close">×</button></div>${blocked.length ? `<p>You do not see their posts, recipes or comments.</p><ul class="blk">${blocked.map(b => `<li><b>${esc(b.name)}</b><button class="b" data-unblock="${esc(b.id)}">Unblock</button></li>`).join('')}</ul>` : '<p>You have not blocked anyone.</p>'}<p data-say role="status"></p></div>`; if (!m.open) m.showModal(); };
+  window.blockedPeople = people;
 
   // ---------- Website storage ----------
   const site = () => { const { sb, ok } = web(), rpc = (n, a) => ok(sb.rpc(n, a)); return {
@@ -15,18 +27,19 @@
     add: async (p, b) => rpc('post_dish', { ...p, photo: await dataURL(b) }), remove: p => rpc('delete_dish', { dish: p.id }),
     tallies: t => rpc('tallies', { targets: t }), like: (target, liked) => rpc('set_like', { target, liked }),
     comments: target => rpc('dish_comments', { target }), comment: (target, body) => rpc('add_comment', { target, body }), uncomment: c => rpc('delete_comment', { comment: c.id }),
-    news: since => rpc('community_news', { since }), report: target => rpc('report_post', { target }),
+    news: since => rpc('community_news', { since }), report: target => rpc('report_post', { target }), blocks: () => rpc('my_blocks'), block: (p, blocked) => rpc('block_person', { who: p.id, blocked }),
     faces: async ids => { for (const p of await ok(sb.from('profiles').select('user_id,avatar').in('user_id', ids))) faces.set(p.user_id, PIC.test(p.avatar || '') ? p.avatar : ''); } }; };
   const dataURL = b => new Promise((y, n) => { const r = new FileReader(); r.onload = () => y(r.result); r.onerror = n; r.readAsDataURL(b); });
 
   // ---------- Storage inside Claude: one document per person ----------
   const claudeStore = (db, assets) => {
     let docs = {}, first, line = Promise.resolve(); const loaded = new Promise(y => { first = y; });
+    const shut = db.collection('data/users/' + me + '/lists/blocks').doc('main'), hid = u => blocked.some(b => b.id === u);
     const read = d => { const a = k => Array.isArray(d?.[k]) ? d[k] : [], s = (v, n) => String(v ?? '').slice(0, n); return { name: s(d?.name || 'A home cook', 40), posts: a('posts').map(p => ({ id: s(p.id, 60), title: s(p.title, 80), body: s(p.body, 600), ref: s(p.ref, 120), img: /^[\w-]{8,64}$/.test(p.img) ? p.img : '', at: +p.at || 0 })), likes: a('likes').map(l => ({ t: s(l.t, 160), at: +l.at || 0 })), comments: a('comments').map(c => ({ id: s(c.id, 60), t: s(c.t, 160), body: s(c.body, 500), at: +c.at || 0 })) }; };
     db.collection('social').onSnapshot(q => { docs = Object.fromEntries(q.docs.map(x => [x.id, read(x.data())])); first(); }, first); setTimeout(first, 10000);
     // One change at a time, each made on the latest copy.
     const edit = (uid, f) => { const job = line.then(async () => { const ref = db.doc('social/' + uid), s = await ref.get(), d = read(s.exists ? s.data() : null); if (uid === me) d.name = $('ptn').value.trim() || d.name; f(d); await ref.set(d); docs[uid] = d; }); line = job.catch(() => {}); return job; };
-    const every = k => Object.entries(docs).flatMap(([u, d]) => d[k].map(x => ({ ...x, user_id: u, name: d.name }))), key = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const every = k => Object.entries(docs).filter(([u]) => !hid(u)).flatMap(([u, d]) => d[k].map(x => ({ ...x, user_id: u, name: d.name }))), key = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const count = t => { const l = every('likes').filter(x => x.t === t); return { likes: l.length, liked: l.some(x => x.user_id === me), comments: every('comments').filter(x => x.t === t).length }; };
     const joined = x => every('comments').some(c => c.t === x.t && c.user_id === me && c.at < x.at), mineIs = t => t.startsWith('p:') ? docs[me]?.posts.some(p => 'p:' + p.id === t) : t.startsWith(`r:${me}:`);
     return { local: true, canPhoto: !!assets,
@@ -40,6 +53,8 @@
       comment: async (t, body) => { const id = key(); await edit(me, d => { d.comments.push({ id, t, body, at: Date.now() }); }); return id; },
       uncomment: async c => { await edit(c.user_id, d => { d.comments = d.comments.filter(x => x.id !== c.id); }); return true; },
       news: async since => { await loaded; const s = +new Date(since), of = t => every('posts').find(p => 'p:' + p.id === t)?.title || ''; return [...every('likes').map(x => ({ ...x, kind: 'like' })), ...every('comments').map(x => ({ ...x, kind: 'comment' }))].filter(x => x.user_id !== me && x.at > s && (mineIs(x.t) || x.body && joined(x))).sort((a, b) => b.at - a.at).slice(0, 30).map(x => ({ ...x, target: x.t, title: of(x.t), kind: x.body && !mineIs(x.t) ? 'reply' : x.kind })); },
+      blocks: async () => { const s = await shut.get(), l = s.exists ? s.data().people : []; return Array.isArray(l) ? l.map(x => ({ id: String(x.id), name: String(x.name).slice(0, 40) })) : []; },
+      block: async (p, on) => { const l = (await api.blocks()).filter(x => x.id !== p.id); await shut.set({ people: on ? [{ id: p.id, name: p.name }, ...l] : l }); },
       faces: async () => {} }; };
 
   // ---------- Pieces ----------
@@ -58,7 +73,7 @@
   // ---------- The feed ----------
   function draw() {
     const cook = view !== 'recipes'; $('cseg').innerHTML = [['cooking', 'Cooking'], ['recipes', 'Recipes'], ['mine', 'My posts']].map(([k, t]) => `<button data-seg="${k}" aria-pressed="${view === k}">${t}</button>`).join('');
-    $('recs').hidden = cook; $('feed').hidden = !cook; if (cook) { $('feed').innerHTML = feed(); watch($('feed')); } $('newp').hidden = state === 'setup' || !$('postf').hidden; drawNews(); refit();
+    $('recs').hidden = cook; $('feed').hidden = !cook; if (cook) { $('feed').innerHTML = feed(); watch($('feed')); } $('newp').hidden = state === 'setup' || !$('postf').hidden; $('blkb').hidden = !blocked.length; $('blkb').textContent = `Blocked people (${blocked.length})`; drawNews(); refit();
   }
   const feed = () => state === 'wait' ? '<p>Loading…</p>' : state === 'setup' ? (owner && !api?.local ? '<p class="warn">One step left for you as the owner: run upgrade-community.sql once in the Supabase SQL Editor. It switches on cooking photos, likes and comments.</p>' : '<p>Cooking photos are not switched on yet. Check back soon.</p>') : state === 'off' ? '<p>Posts did not load.</p><button class="b" data-again>Try again</button>'
     : list.length ? `<div class="posts">${list.map(p => `<article class="post" data-p="${esc(p.id)}">${who(p)}${photo(p)}${body(p)}${acts('p:' + p.id, p)}</article>`).join('')}</div>${more ? '<button class="b" data-pmore>Show more</button>' : ''}`
@@ -93,14 +108,14 @@
   let asked = ''; window.loadTallies = async () => { const l = posts.map(rid), k = l.join(); if (!api || state === 'setup' || !l.length || k === asked) return; asked = k; try { for (const x of await api.tallies(l.slice(0, 500))) { tally.set(x.target, x); repaint(x.target); } } catch { asked = ''; } };
 
   // ---------- Comments ----------
-  const said = c => `<li>${face(c)}<div><p><b>${esc(c.user_id === me ? 'You' : c.name)}</b> <small>${when(c.at)}</small></p><p class="cb">${esc(c.body)}</p><div>${c.user_id === me || open.by === me || owner ? `<button class="lnk" data-unsay="${esc(c.id)}">Delete</button>` : ''}${c.user_id !== me && !api.local ? `<button class="lnk" data-report="c:${esc(c.id)}">Report</button>` : ''}</div></div></li>`;
+  const said = c => `<li>${face(c)}<div><p><b>${esc(c.user_id === me ? 'You' : c.name)}</b> <small>${when(c.at)}</small></p><p class="cb">${esc(c.body)}</p><div>${c.user_id === me || open.by === me || owner ? `<button class="lnk" data-unsay="${esc(c.id)}">Delete</button>` : ''}${c.user_id !== me && !api.local ? `<button class="lnk" data-report="c:${esc(c.id)}">Report</button>` : ''}${c.user_id !== me ? blockBtn(c.user_id, c.name) : ''}</div></div></li>`;
   const box = () => `<section class="talk"><h2>Comments</h2><ul class="cl2" id="tkl"><li>Loading…</li></ul><p data-say role="status"></p><form id="tkf"><textarea class="in" id="tkt" rows="1" maxlength="500" aria-label="Write a comment" placeholder="Write a comment" required></textarea><button class="b go">Send</button></form></section>`;
   const drawTalk = () => { if ($('tkl')) $('tkl').innerHTML = talk.length ? talk.map(said).join('') : '<li>No comments yet.</li>'; };
   async function loadTalk() { const o = open; try { const l = await api.comments(o.t); if (open !== o) return; talk = l; await needFaces(l); if (open !== o) return; const c = cell(o.t); if (c) c.comments = l.length; drawTalk(); repaint(o.t); } catch (e) { if (open === o && $('tkl')) $('tkl').innerHTML = `<li>${esc(say(e))}</li>`; } }
   const cd = Object.assign(document.createElement('dialog'), { id: 'cd' }); cd.setAttribute('aria-label', 'Post'); document.body.append(cd); cd.addEventListener('close', () => { if (open && !rd.open) open = null; cd.innerHTML = ''; });
   function openPost(p, type) {
     open = { t: 'p:' + p.id, by: p.user_id, p }; talk = [];
-    cd.innerHTML = `<div class="sh"><div class="hd">${who(p)}<button class="x" data-close aria-label="Close">×</button></div>${photo(p)}${body(p)}${acts(open.t, p)}${box()}<div class="row">${p.user_id === me || owner ? '<button class="b" data-rmpost>Delete post</button>' : ''}${p.user_id !== me && !api.local ? `<button class="lnk" data-report="p:${esc(p.id)}">Report this post</button>` : ''}</div></div>`;
+    cd.innerHTML = `<div class="sh"><div class="hd">${who(p)}<button class="x" data-close aria-label="Close">×</button></div>${photo(p)}${body(p)}${acts(open.t, p)}${box()}<div class="row">${p.user_id === me || owner ? '<button class="b" data-rmpost>Delete post</button>' : ''}${p.user_id !== me && !api.local ? `<button class="lnk" data-report="p:${esc(p.id)}">Report this post</button>` : ''}${p.user_id !== me ? blockBtn(p.user_id, p.name) : ''}</div></div>`;
     if (!cd.open) cd.showModal(); cd.scrollTop = 0; watch(cd); loadTalk(); if (type) $('tkt').focus(); else $('cd').querySelector('.x').focus();
   }
   async function goTo(t) {
@@ -112,7 +127,7 @@
     if (!api || state === 'setup') return; const s = rd.querySelector('.sh'), shared = r.uid && posts.some(p => p.uid === r.uid && p.cid === r.cid);
     s.insertAdjacentHTML('beforeend', `<section class="sec made"><h2>Made it?</h2><p>Show how yours turned out.</p><button class="b" data-show>Share a photo</button></section>`);
     if (!shared) { open = null; return; } const t = rid(r); open = { t, by: r.uid }; talk = [];
-    s.insertAdjacentHTML('beforeend', acts(t, cell(t)) + box() + (r.uid !== me && !api.local ? `<div class="row"><button class="lnk" data-report="${esc(t)}">Report this recipe</button></div>` : '')); loadTalk();
+    s.insertAdjacentHTML('beforeend', acts(t, cell(t)) + box() + (r.uid !== me ? `<div class="row">${api.local ? '' : `<button class="lnk" data-report="${esc(t)}">Report this recipe</button>`}${blockBtn(r.uid, r.by)}</div>` : '')); loadTalk();
   };
 
   // ---------- Sharing a dish ----------
@@ -149,6 +164,10 @@
     if (D.dish) { const r = dish(D.dish); if (r) { cd.close(); openRecipe(r); } }
     if ('show' in D) { const r = cur.r; rd.close(); start(r); }
     if (D.report) { b.disabled = true; try { await api.report(D.report); b.textContent = 'Reported. Thank you.'; } catch (x) { msg(say(x)); b.disabled = false; } }
+    if ('blocklist' in D) people();
+    if (D.block) { if (!D.sure) { D.sure = 1; b.textContent = `Tap again to block ${D.name}`; const t = api.local ? 'You will no longer see their posts, recipes or comments.' : 'You will not see each other’s posts, recipes or comments, and you will no longer be friends. They are not told.', n = $('am'); if (b.closest('#ad')) n.textContent = t; else msg(t); return; }
+      b.disabled = true; const inAd = b.closest('#ad'); try { await setBlock({ id: D.block, name: D.name }, true); if (inAd) $('am').textContent = `${D.name} is blocked.`; else toast2x(`${D.name} is blocked.`); } catch (x) { msg(say(x)); b.disabled = false; } }
+    if (D.unblock) { b.disabled = true; try { await setBlock(blocked.find(x => x.id === D.unblock), false); people(); } catch (x) { msg(say(x)); b.disabled = false; } }
     if (D.unsay) { if (!D.sure) { D.sure = 1; b.textContent = 'Tap again to delete'; return; } b.disabled = true; try { await api.uncomment(talk.find(c => String(c.id) === D.unsay)); await loadTalk(); } catch (x) { msg(say(x)); b.disabled = false; } }
     if ('rmpost' in D) { if (!D.sure) { D.sure = 1; b.textContent = 'Tap again to delete'; return; } b.disabled = true; const p = open.p; try { await api.remove(p); cd.close(); list = list.filter(x => x.id !== p.id); draw(); toast2x('Post deleted.'); } catch (x) { msg(say(x)); b.disabled = false; } }
   });
@@ -166,7 +185,7 @@
   window.openPostOf = goTo;
 
   // app.js calls this once it knows who is here.
-  window.startCommunity = async assets => { if (api) return; api = web() ? site() : claudeStore(db, assets); await load(); loadNews(); loadTallies(); };
+  window.startCommunity = async assets => { if (api) return; api = web() ? site() : claudeStore(db, assets); await loadBlocks(); if (blocked.length && api.local) drawCommunity(); await load(); loadNews(); loadTallies(); };
   if (window.communityReady) startCommunity(window.communityReady.assets); else { draw(); }
   window.communityOff = () => { state = 'off'; draw(); };
 })();

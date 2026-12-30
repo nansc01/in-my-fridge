@@ -64,7 +64,7 @@ ${g('sent').length ? `<h3>Waiting for an answer</h3><ul class="fl">${g('sent').m
   }
   async function drawFriend() {
     const f = friends.find(x => x.id === at); if (!f || f.state !== 'friend') { view = 'friends'; return draw(); }
-    const head = `<button class="lnk back" data-tab="friends">All friends</button><div class="who">${face(f, 'lg')}<div><h2>${esc(f.name)}</h2><p class="fine">Friends since ${new Date(f.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</p></div></div>`, foot = '<button class="b" data-unfriend>Remove friend</button>';
+    const head = `<button class="lnk back" data-tab="friends">All friends</button><div class="who">${face(f, 'lg')}<div><h2>${esc(f.name)}</h2><p class="fine">Friends since ${new Date(f.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</p></div></div>`, foot = `<div class="row"><button class="b" data-unfriend>Remove friend</button>${window.blockBtn?.(f.id, f.name) || ''}</div>`;
     if (!f.shares) return void ($('av').innerHTML = head + `<p>${esc(f.name)} keeps saved recipes private.</p>` + foot);
     $('av').innerHTML = head + '<p>Loading recipes…</p>';
     try {
@@ -73,6 +73,7 @@ ${g('sent').length ? `<h3>Waiting for an answer</h3><ul class="fl">${g('sent').m
       $('av').innerHTML = head + (l.length ? `<h3>${l.length} saved recipe${l.length > 1 ? 's' : ''}</h3>${tiles(l)}` : `<p>${esc(f.name)} has not saved any recipes yet.</p>`) + (acts.length ? `<h3>Lately</h3>${rows(acts, f.name)}` : '') + foot;
     } catch { if (view === 'friend') $('av').innerHTML = head + '<p>Their recipes did not load. Try again in a moment.</p>' + foot; }
   }
+  window.onBlocked = async () => { await refresh(); if (A.open) draw(); };
   // ---------- Contact ----------
   const KINDS = { idea: 'Idea', problem: 'Something is wrong', other: 'Something else' }, KIND = { idea: 'Idea', problem: 'Problem', other: 'Message' };
   const HINT = { idea: 'What would make the app better for you?', problem: 'What did you tap, and what happened?', other: 'Say hello, ask a question or tell us what you like.' };
@@ -108,7 +109,7 @@ ${g('sent').length ? `<h3>Waiting for an answer</h3><ul class="fl">${g('sent').m
   async function drawSet() {
     $('av').innerHTML = `<form id="af"><label class="f">Your name, as others will see it<input class="in" id="an" maxlength="40" required value="${esc(prof?.name || X.name())}"></label><br><button class="b go">Save name</button></form>
 ${ready ? `<label class="chk"><input type="checkbox" id="shr"${prof.share_saved ? ' checked' : ''}><span>Friends can see my saved recipes and cooking activity</span></label>${prof.avatar ? '<div class="row"><button class="b" data-nopic>Remove my picture</button></div>' : ''}` : ''}
-<p id="ail" class="fine"></p><div class="row"><button class="b" id="aout">Sign out</button><button class="b" id="adel">Delete my account</button></div><p class="fine">Your name and picture are visible to members of this site. The person who runs it can see your email, when you were last here, and what you save, cook and share. Deleting your account removes your fridge, plans, saved recipes, friends and everything you shared.</p>`;
+${window.blockedPeople ? '<div class="row"><button class="b" data-blocklist>Blocked people</button></div>' : ''}<p id="ail" class="fine"></p><div class="row"><button class="b" id="aout">Sign out</button><button class="b" id="adel">Delete my account</button></div><p class="fine">Your name and picture are visible to members of this site. The person who runs it can see your email, when you were last here, and what you save, cook and share. Deleting your account removes your fridge, plans, saved recipes, friends and everything you shared.</p>`;
     if (conf.ai) try { const x = await ok(sb.rpc('ai_left')); if ($('ail')) $('ail').textContent = `${x.left} of ${x.per_day} AI requests left today` + (x.photos ? `. This month: ${x.photos_left} of ${x.photos} photo scans and ${x.prices_left} of ${x.prices} price checks left.` : ''); } catch {}
   }
 

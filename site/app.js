@@ -513,7 +513,7 @@ const clean = (r, uid, by) => { try {
 } catch { return null; } };
 function drawCommunity() {
   const c = $('cc').value, t = $('ct').value, q = $('cq').value.toLowerCase();
-  comm = posts.filter(r => (!c || r.country === c) && (!t || r.type === t) && (!q || (r.title + ' ' + r.ingredients.map(i => i.n).join(' ')).toLowerCase().includes(q)) && fits(S, r));
+  comm = posts.filter(r => !window.isBlocked?.(r.uid) && (!c || r.country === c) && (!t || r.type === t) && (!q || (r.title + ' ' + r.ingredients.map(i => i.n).join(' ')).toLowerCase().includes(q)) && fits(S, r));
   $('cl').innerHTML = comm.length ? comm.map(card).join('')
     : `<p>${commState === 'wait' ? 'Loading shared recipes…' : commState === 'off' ? 'Shared recipes did not load. Reload the page to try again.' : posts.length ? 'No shared recipes fit these filters, diet or allergies.' : 'No one has shared a recipe yet. Yours can be the first.'}</p>`;
 }
