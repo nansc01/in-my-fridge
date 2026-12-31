@@ -771,3 +771,14 @@ fetch('recipes.json').then(r => r.json()).then(l => { LIB = l.map(expand); draw(
     doc.onSnapshot(s => { cloud = doc; if (!s.exists) { if (S.at && !s.metadata?.fromCache) sync(); return; } const v = s.data(); if (v.at > S.at) { try { const o = JSON.parse(v.json); for (const k of SYNC) if (k in o) S[k] = o[k]; S.fz1 = !!o.fz1; S.at = v.at; store(); fields(); if (!S.sample && /sample/.test($('fsay').textContent)) $('fsay').textContent = ''; draw(); } catch {} } }, () => {});
   } catch { col = null; }
 })();
+
+// ---------- Every pop-up: the X stays in view while scrolling, and tapping outside closes it ----------
+function sheet(d) {
+  const lift = () => { const x = d.querySelector('.x[data-close]'); if (!x || x.parentNode === d) return; const f = document.activeElement === x; d.querySelectorAll(':scope>.x').forEach(o => o.remove()); d.prepend(x); if (f) x.focus({ preventScroll: true }); };
+  new MutationObserver(lift).observe(d, { childList: true }); lift();
+  const out = e => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+  // Something typed or a photo scan is not thrown away by a stray tap. The X still closes it.
+  const busy = () => d.querySelector('#ps1') || [...d.querySelectorAll('input.in,textarea')].some(i => i.value !== i.defaultValue);
+  let down = false; d.addEventListener('pointerdown', e => { down = out(e); }); d.addEventListener('click', e => { if (down && out(e) && !busy()) d.close(); down = false; });
+}
+document.querySelectorAll('dialog').forEach(sheet);
