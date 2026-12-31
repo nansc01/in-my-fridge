@@ -74,7 +74,7 @@ const isOpt = i => /optional|可选|to garnish|for garnish/i.test(i.n) || norm(i
 const missing = (S, r) => { const seen = new Set(); return r.ingredients.filter(i => { const k = norm(i.k || core(i.n)); return !isOpt(i) && !has(S, i) && !seen.has(k) && seen.add(k); }); };
 const mainHits = (S, r) => r.ingredients.filter(i => S.have.some(h => hit(h, i.k || core(i.n)) && !S.off?.includes(h))).length;
 const rank = (S, all, f = {}) => all.filter(r => (!f.type || r.type === f.type) && (!f.country || r.country === f.country) && (!f.time || r.minutes && r.minutes <= f.time) && (!f.q || find(r).includes(f.q) || zh(f.q) !== f.q && r.ingredients.some(i => (i.k || '').startsWith(zh(f.q)))) && fits(S, r))
-  .map(r => ({ r, miss: missing(S, r), main: mainHits(S, r), urg: S.soon?.length ? expiring(S, r).reduce((t, x) => t + x.w, 0) : 0 })).sort((a, b) => (b.main > 0) - (a.main > 0) || (a.miss.length - .7 * a.main - a.urg) - (b.miss.length - .7 * b.main - b.urg) || !!b.r.pic - !!a.r.pic);
+  .map(r => ({ r, miss: missing(S, r), main: mainHits(S, r), urg: S.soon?.length ? Math.min(10, expiring(S, r).reduce((t, x) => t + x.w, 0)) * (r.type === 'Side' ? .5 : 1) : 0 })).sort((a, b) => (b.main > 0) - (a.main > 0) || (a.miss.length - .7 * a.main - a.urg) - (b.miss.length - .7 * b.main - b.urg) || !!b.r.pic - !!a.r.pic);
 const FIND = new WeakMap(), find = r => { let v = FIND.get(r); if (!v) FIND.set(r, v = [r.title, r.zh, r.country, ...r.ingredients.map(i => i.n + ' ' + i.k)].join(' ').toLowerCase()); return v; };
 
 // ---------- Meals: which dishes suit which part of the day, and when it is usually eaten ----------
@@ -294,6 +294,9 @@ const RISKY = h => zoneOf(zh(h)) === 2 || /leftover|cooked|soup|stew|curry|conge
 const dayNo = d => { d = new Date(d); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 const useBy = (S, h) => { const a = S.added?.[h]; if (!a || (S.frozen || []).includes(h)) return null; if (a.by) { const [y, m, d] = a.by.split('-').map(Number); return new Date(y, m - 1, d, 12); } const n = keepDays(h); if (n == null) return null; const d = new Date(a.t); d.setDate(d.getDate() + n); return d; };
 const daysLeft = (S, h, now = new Date()) => { const u = useBy(S, h); return u ? dayNo(u) - dayNo(now) : null; };
-const weightOf = n => n == null || n > 5 ? 0 : n <= 1 ? 2.2 : n <= 3 ? 1.3 : .5;
-const expiring = (S, r) => (S.soon || []).filter(x => x.w && r.ingredients.some(i => !isOpt(i) && hit(x.h, i.k || core(i.n))));
+// How strongly a food pulls dishes up the list as its date comes closer. Herbs pull less, since a dish rarely uses many.
+const weightOf = (n, h = '') => (n == null || n > 5 ? 0 : n <= 1 ? 4.5 : n <= 3 ? 2.6 : .6) * (iconOf(zh(h)) === 'herb' || /green onion|scallion|garlic|ginger/i.test(zh(h)) ? .4 : 1);
+// Fresh food does not stand in for the canned kind.
+const uses = (h, i) => !isOpt(i) && !/\b(canned|tinned)\b|罐头|鲮鱼/i.test(i.n) && hit(h, i.k || core(i.n));
+const expiring = (S, r) => (S.soon || []).filter(x => x.w && r.ingredients.some(i => uses(x.h, i)));
 if (typeof module !== 'undefined') module.exports = { norm, hit, has, breaks, fits, rank, expand, parseIng, shopping, baskets, reminders, ics, iconOf, zoneOf, TYPES, PLACES, ART, artOf, respell, keepDays, daysLeft };

@@ -25,7 +25,7 @@ function dates() {
   for (const h of S.have) S.added[h] = old[h] || { t: now };
   const l = S.have.filter(h => !isSauce(h)).map(h => ({ h, n: daysLeft(S, h) })).filter(x => x.n != null);
   S.off = l.filter(x => x.n < 0 && RISKY(x.h)).map(x => x.h);
-  S.soon = l.filter(x => !S.off.includes(x.h)).map(x => ({ ...x, w: weightOf(x.n) })).sort((a, b) => a.n - b.n);
+  S.soon = l.filter(x => !S.off.includes(x.h)).map(x => ({ ...x, w: weightOf(x.n, x.h) })).sort((a, b) => a.n - b.n);
   S.late = l.filter(x => x.n < 0).map(x => x.h); datesDay = dayNo(now);
 }
 let datesDay = 0; on(document, 'visibilitychange', () => { if (!document.hidden && datesDay !== dayNo(Date.now())) draw(); else if (!document.hidden) turn(); });
@@ -37,9 +37,31 @@ const pill = h => { const n = daysLeft(S, h); return n == null || isSauce(h) ? '
 const shortDate = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const usesUp = r => { if (!S.soon) return ''; const l = expiring(S, r).filter(x => x.n <= 3).map(x => x.h); return l.length ? `<small class="up">Uses up ${esc(l.slice(0, 2).join(' and '))}${l.length > 2 ? ` and ${l.length - 2} more` : ''}</small>` : ''; };
 function drawSoon() {
+  const k = soonest(1).length + (S.sample ? 0 : S.off.length), nb = $('n-fridge'); nb.querySelector('em')?.remove(); if (k) nb.insertAdjacentHTML('beforeend', `<em>${k}</em>`); nb.setAttribute('aria-label', 'Fridge' + (k ? `, ${k} to use now` : ''));
   const l = S.have.map((h, i) => ({ h, i, n: isSauce(h) ? null : daysLeft(S, h) })).filter(x => x.n != null && x.n <= 3).sort((a, b) => a.n - b.n);
   const part = (t, m) => m.length ? `<b>${t}</b><div class="chips">${m.map(x => `<button data-x="${x.i}">${esc(x.h)} <span class="lf ${tone(x.n)}">${leftText(x.n)}</span></button>`).join('')}</div>` : '', off = x => S.off.includes(x.h);
   $('soon').innerHTML = S.room === 'sauce' ? '' : part('Use these first', l.filter(x => !off(x))) + part('Too old to be safe, throw out', l.filter(off));
+}
+// ---------- Use-by reminder at the top of the Plan tab ----------
+const soonest = (max = 3) => S.sample ? [] : (S.soon || []).filter(x => x.n <= max && x.w);
+const soonHTML = () => {
+  const l = soonest(), bad = S.sample ? [] : S.off || []; if (!l.length && !bad.length) return '';
+  const hot = l.filter(x => x.n <= 1).length;
+  return `<div class="due" role="group" aria-labelledby="due">${l.length ? `<b id="due">${hot ? `${hot === 1 ? 'One food needs' : hot + ' foods need'} using today or tomorrow` : 'Use these in the next few days'}</b><div class="chips">${l.slice(0, 8).map(x => `<button data-use="${esc(x.h)}" aria-label="Dishes that use ${esc(x.h)}, ${leftText(x.n)}">${esc(x.h)} <span class="lf ${tone(x.n)}">${leftText(x.n)}</span></button>`).join('')}</div>` : '<b id="due">Check your fridge</b>'}${bad.length ? `<p>Too old to be safe: ${esc(words(bad.slice(0, 4)))}${bad.length > 4 ? ` and ${bad.length - 4} more` : ''}. <button class="lnk" data-go="fridge">Open fridge</button></p>` : ''}${l.length ? `<div class="row"><button class="lnk" data-use="*">Dishes that use them</button>${mcp || downloads ? '<button class="lnk" data-alerts>Remind me</button>' : ''}</div>` : ''}</div>`;
+};
+let useF = ''; // A food whose recipes are being shown, or * for everything that runs out soon.
+const usesF = r => { const l = useF === '*' ? soonest().map(x => x.h) : [useF]; return r.ingredients.some(i => l.some(h => uses(h, i))); };
+// One alert a day at most, at 5 pm the day before the first food in the group runs out.
+const alertsFor = () => {
+  const by = new Map(), now = new Date(); for (const x of soonest(7).concat((S.sample ? [] : S.have).filter(h => !isSauce(h) && !S.off.includes(h) && !soonest(7).some(y => y.h === h)).map(h => ({ h, n: daysLeft(S, h) })).filter(x => x.n != null && x.n <= 14))) { let d = new Date(); d.setDate(d.getDate() + Math.max(0, x.n - 1)); d.setHours(17, 0, 0, 0); if (d < now) d = x.n <= 0 ? plusMin(now, 10) : (y => { y.setDate(y.getDate() + 1); y.setHours(9, 0, 0, 0); return y; })(new Date()); const k = localISO(d).slice(0, 13); if (!by.has(k)) by.set(k, { at: d, l: [] }); by.get(k).l.push(x.h); }
+  return [...by.values()].sort((a, b) => a.at - b.at).map(({ at, l }) => { const d = rank({ ...S, soon: l.map(h => ({ h, n: 0, w: 4 })) }, LIB).filter(x => MEALISH(x.r) && x.urg).sort((a, b) => (b.urg - b.miss.length) - (a.urg - a.miss.length)).slice(0, 3).map(x => x.r.title); return { at, l, label: `Use up ${l.length > 4 ? words(l.slice(0, 3)) + ` and ${l.length - 3} more` : words(l)}`, note: d.length ? `Ideas: ${d.join(', ')}.` : '' }; });
+};
+function openAlerts() {
+  const evs = alertsFor(), m = $('md'); m.onclick = null;
+  m.innerHTML = `<div class="sh"><div class="hd"><h2 id="mt">Use-by reminders</h2><button class="x" data-close aria-label="Close">×</button></div><p>Your calendar alerts you before food runs out, even when this app is closed.</p><ul class="blk">${evs.map(x => `<li><div><b>${esc(x.label)}</b><small>${cap(dayName(x.at))}, ${clock(x.at)}</small></div></li>`).join('')}</ul><div class="row">${mcp ? '<button class="b go" id="ag">Add to Google Calendar</button>' : ''}${downloads ? `<button class="b${mcp ? '' : ' go'}" id="ap">Add to phone calendar</button>` : ''}</div><p id="as" role="status"></p><p class="fine">Dates are estimates for refrigerated food. When you add new food, come back here and add its reminders.</p></div>`;
+  if ($('ag')) $('ag').onclick = async e => { const b = e.currentTarget; b.disabled = true; if (!await google(evs.filter(x => !x.sent), 'as')) b.disabled = false; };
+  if ($('ap')) $('ap').onclick = () => phone(evs, 'as');
+  m.showModal();
 }
 // What AI is told about the fridge: what runs out first, and nothing that may be unsafe.
 const fridgeList = () => JSON.stringify(S.have.filter(h => !S.off?.includes(h)).map(h => { const n = isSauce(h) ? null : daysLeft(S, h); return S.frozen.includes(h) ? h + ' (frozen)' : n != null && n <= 5 ? `${h} (use within ${Math.max(n, 0)} days)` : h; }));
@@ -66,8 +88,8 @@ function drawHome() {
   const M = mealOf(S)[0], early = /br/.test(M), best = rank(S, LIB).filter(x => forMeal(M, x.r) && !isFeel(x.r) && x.main && x.r.ingredients.length > (early ? 1 : 2)).map(x => ({ ...x, v: x.miss.length - .7 * x.main - x.urg - mealScore(M, x.r) - lean(x.r) })), top = mix(best, 14);
   const typed = $('tq')?.value || '', foc = document.activeElement?.id === 'tq', rl = $('hero').querySelector('.rail')?.scrollLeft || 0, cl0 = $('hero').querySelector('.cui')?.scrollLeft;
   $('hero').parentNode.classList.toggle('live', !!live);
-  $('hero').innerHTML = live ? `<p>${dayName(P.dinner) === 'today' ? new Date(P.dinner).getHours() < 17 ? 'Today' : 'Tonight' : 'Planned for ' + dayName(P.dinner)}, ${clock(P.dinner)}</p><h1>${esc(P.r.title)}</h1><ul class="tl">${P.rem.map((x, i) => `<li${x.done ? ' class="done"' : ''}><button data-tick="${i}" aria-pressed="${!!x.done}" aria-label="Done: ${esc(x.label)}"></button><div><b>${esc(x.label)}</b><small>${dayName(x.at)[0].toUpperCase() + dayName(x.at).slice(1)}, ${clock(x.at)}</small></div></li>`).join('')}</ul><div class="row"><button class="b go" data-planopen>Open recipe</button><button class="b" data-planedit>Change reminders</button><button class="b" data-planclear>Cancel plan</button></div>`
-    : `<h1>What do you want for ${mealOf(S)[1].toLowerCase()} ${dayWord(S)}?</h1><div class="days" role="group" aria-label="Which day">${['Today', 'Tomorrow'].map((d, i) => `<button data-day="${i}" aria-pressed="${mealNow(S).day === i}">${d}</button>`).join('')}</div><div class="meals" role="group" aria-label="Which meal">${MEALS.map(m => `<button data-meal="${m[0]}" aria-pressed="${m === mealOf(S)}">${m[1]}</button>`).join('')}</div>${askHTML()}${pickHTML()}${nextAsk() < 0 ? homeRow() : ''}<form class="srch" id="tf"><input class="in" id="tq" aria-label="A dish you have in mind" placeholder="Or type a dish, 中文 too" autocomplete="off"><button class="b go">Plan it</button></form>${!LIB.length ? '<p>Loading recipes…</p>' : nextAsk() < 0 ? '' : `<p>${feelC() ? `${feelC()} dishes, closest to your fridge first.` : 'Or pick one that suits your fridge.'}</p><div class="rail">${(feelC() ? feelList(16) : mix(rank(S, LIB).filter(x => forMeal(M, x.r) && x.main && x.r.type !== 'Side' && x.r.ingredients.length > (early ? 1 : 2)).map(x => ({ r: x.r, v: (x.r.pic ? 0 : 1) + x.miss.length - .7 * x.main - x.urg - mealScore(M, x.r) - lean(x.r) })), 10)).map(x => big(x.r)).join('')}</div>${homeRow()}`}`;
+  $('hero').innerHTML = soonHTML() + (live ? `<p>${dayName(P.dinner) === 'today' ? new Date(P.dinner).getHours() < 17 ? 'Today' : 'Tonight' : 'Planned for ' + dayName(P.dinner)}, ${clock(P.dinner)}</p><h1>${esc(P.r.title)}</h1><ul class="tl">${P.rem.map((x, i) => `<li${x.done ? ' class="done"' : ''}><button data-tick="${i}" aria-pressed="${!!x.done}" aria-label="Done: ${esc(x.label)}"></button><div><b>${esc(x.label)}</b><small>${dayName(x.at)[0].toUpperCase() + dayName(x.at).slice(1)}, ${clock(x.at)}</small></div></li>`).join('')}</ul><div class="row"><button class="b go" data-planopen>Open recipe</button><button class="b" data-planedit>Change reminders</button><button class="b" data-planclear>Cancel plan</button></div>`
+    : `<h1>What do you want for ${mealOf(S)[1].toLowerCase()} ${dayWord(S)}?</h1><div class="days" role="group" aria-label="Which day">${['Today', 'Tomorrow'].map((d, i) => `<button data-day="${i}" aria-pressed="${mealNow(S).day === i}">${d}</button>`).join('')}</div><div class="meals" role="group" aria-label="Which meal">${MEALS.map(m => `<button data-meal="${m[0]}" aria-pressed="${m === mealOf(S)}">${m[1]}</button>`).join('')}</div>${askHTML()}${pickHTML()}${nextAsk() < 0 ? homeRow() : ''}<form class="srch" id="tf"><input class="in" id="tq" aria-label="A dish you have in mind" placeholder="Or type a dish, 中文 too" autocomplete="off"><button class="b go">Plan it</button></form>${!LIB.length ? '<p>Loading recipes…</p>' : nextAsk() < 0 ? '' : `<p>${feelC() ? `${feelC()} dishes, closest to your fridge first.` : 'Or pick one that suits your fridge.'}</p><div class="rail">${(feelC() ? feelList(16) : mix(rank(S, LIB).filter(x => forMeal(M, x.r) && x.main && x.r.type !== 'Side' && x.r.ingredients.length > (early ? 1 : 2)).map(x => ({ r: x.r, v: (x.r.pic ? 0 : 1) + x.miss.length - .7 * x.main - x.urg - mealScore(M, x.r) - lean(x.r) })), 10)).map(x => big(x.r)).join('')}</div>${homeRow()}`}`);
   if ($('tq')) { $('tq').value = typed; if (foc) $('tq').focus(); } if (rl && $('hero').querySelector('.rail')) $('hero').querySelector('.rail').scrollLeft = rl;
   // The picked cuisine stays in sight on a narrow screen.
   const cu = $('hero').querySelector('.cui'), on1 = cu?.querySelector('[aria-pressed=true]'); if (on1) { cu.scrollLeft = cl0 || 0; const a = on1.offsetLeft - cu.offsetLeft; if (a < cu.scrollLeft || a + on1.offsetWidth > cu.scrollLeft + cu.clientWidth) cu.scrollLeft = a - (cu.clientWidth - on1.offsetWidth) / 2; }
@@ -107,11 +129,11 @@ function drawRecipes() {
   for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.m === S.mode);
   $('lf').hidden = S.mode !== 'all'; let list;
   if (S.mode === 'all') {
-    const f = { country: S.country, time: S.time, q: zhq(q) }, all = rank(S, LIB, f), n = {}; for (const x of all) n[x.r.type] = (n[x.r.type] || 0) + 1; n.New = all.filter(x => isNew(x.r)).length; if (S.type === 'New' && !LIB.some(isNew)) S.type = '';
+    const f = { country: S.country, time: S.time, q: zhq(q) }, all = rank(S, LIB, f).filter(x => !useF || usesF(x.r)), n = {}; for (const x of all) n[x.r.type] = (n[x.r.type] || 0) + 1; n.New = all.filter(x => isNew(x.r)).length; if (S.type === 'New' && !LIB.some(isNew)) S.type = '';
     $('types').innerHTML = ['', ...(LIB.some(isNew) ? ['New'] : []), ...TYPES].map(t => `<button data-ty="${t}" aria-pressed="${S.type === t}">${t || 'All types'} ${t ? n[t] || 0 : all.length}</button>`).join('');
     list = all.filter(x => !S.type || (S.type === 'New' ? isNew(x.r) : x.r.type === S.type)).map(x => x.r);
     $('count').textContent = LIB.length ? `${list.length} recipes, closest to your fridge first.${S.diet || S.avoid ? ' Your diet and allergies are applied.' : ''}` : 'Loading recipes…';
-    const act = [S.country, S.type !== 'New' && S.type, S.time && `under ${S.time} min`, q && `“${q}”`].filter(Boolean);
+    const act = [useF === '*' ? 'food that runs out soon' : useF, S.country, S.type !== 'New' && S.type, S.time && `under ${S.time} min`, q && `“${q}”`].filter(Boolean);
     if ((act.length || S.type) && LIB.length) $('count').innerHTML = `${list.length} ${S.type === 'New' ? 'new ' : ''}recipes${act.length ? ' for ' + esc(act.join(', ')) : ' added in the last three weeks'}. <button class="lnk" data-clr>Clear filters</button>`;
   } else if (S.mode === 'saved') { list = saved.filter(r => !q || (r.title + (r.zh || '')).toLowerCase().includes(q)); if (q && saved.length) $('count').innerHTML = `${list.length} of your ${saved.length} saved recipe${saved.length > 1 ? 's' : ''} match “${esc(q)}”. <button class="lnk" data-clr>Show all saved</button>`; else $('count').textContent = list.length ? `${list.length} saved` : 'Nothing saved yet. Open a recipe and tap Save.'; }
   else { list = S.ideas.map(x => ({ ...x, idea: x, need: x.missing || [], ingredients: x.full?.ingredients || [] })); const T = S.taste && taste(); $('count').textContent = list.length ? T ? 'Based on: ' + [MOODS.find(m => m[0] === T.mood)[1], ...new Set([...T.home, T.homeOther, ...T.love].filter(Boolean))].join(', ') + '. Tap “Ask AI for ideas” to change it.' : '' : 'Ask AI for ideas and they show up here.'; }
@@ -126,7 +148,7 @@ const split2 = s => s.split(/[,;，、；\n]| and /i).map(x => x.trim()).filter(
 const VIEWS = ['home', 'fridge', 'recipes', 'community', 'list'];
 const tab = v => { S.view = VIEWS.includes(v) ? v : 'home'; keep(); for (const x of VIEWS) { $('v-' + x).hidden = x !== S.view; $('n-' + x).setAttribute('aria-pressed', x === S.view); } if (S.view === 'fridge') drawMake(); refit(); };
 document.documentElement.classList.toggle('app', !!navigator.standalone || matchMedia('(display-mode:standalone)').matches);
-for (const v of VIEWS) $('n-' + v).onclick = () => { tab(v); scrollTo(0, 0); };
+for (const v of VIEWS) $('n-' + v).onclick = () => { if (useF) { useF = ''; drawRecipes(); } tab(v); scrollTo(0, 0); };
 const mode = m => { S.mode = m; limit = 24; keep(); drawRecipes(); };
 
 // ---------- Fridge ----------
@@ -469,12 +491,12 @@ const calButtons = () => { for (const [i, ok] of [['gc', mcp], ['eg', mcp], ['ic
 on($('pd'), 'change', e => { const t = e.target, D = t.dataset; if (t.id === 'pw') { const d = new Date(t.value); if (!isNaN(d)) { PL.dinner = d; remake(); $('pc').hidden = true; } } else if (D.meat) { remake(); $('pc').hidden = true; } else if (D.on) PL.rem[D.on].on = t.checked; else if (D.at) { const d = new Date(t.value); if (!isNaN(d)) PL.rem[D.at].at = d; } else if (t.id === 'ev') { S.evening = t.value || '19:00'; sync(); } });
 const storePlan = () => { const r = { ...PL.r }; S.plan = { r, dinner: PL.dinner.toISOString(), frozen: PL.frozen, rem: PL.rem.map(x => ({ ...x, at: new Date(x.at).toISOString() })).filter(x => x.on !== false) }; };
 const daily = () => { const [h, m] = S.evening.split(':').map(Number), at = new Date(); at.setHours(h, m, 0, 0); if (at < new Date()) at.setDate(at.getDate() + 1); return [{ at, daily: true, label: 'What do you want to cook tomorrow?', note: 'Open your fridge app to pick a dish and set reminders. Take anything frozen out tonight.' }]; };
-async function google(evs) {
+async function google(evs, out = 'ps') {
   let n = 0;
-  try { for (const x of evs) { await mcp.callTool('Google Calendar', 'create_event', { summary: x.label, description: x.note || '', startTime: localISO(x.at), endTime: localISO(plusMin(x.at, 15)), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, availability: 'AVAILABILITY_FREE', overrideReminders: [{ method: 'popup', minutes: 0 }], ...(x.daily ? { recurrenceData: ['RRULE:FREQ=DAILY'] } : {}) }); x.sent = true; n++; } $('ps').textContent = `${n} reminder${n > 1 ? 's' : ''} added to Google Calendar.`; return true; }
-  catch (e) { $('ps').textContent = (n ? `Added ${n}, then stopped. ` : '') + (e?.code === 'server_not_connected' ? 'Connect Google Calendar in Claude first, or use your phone calendar.' : 'Google Calendar did not accept that. Try the phone calendar instead.'); return false; }
+  try { for (const x of evs) { await mcp.callTool('Google Calendar', 'create_event', { summary: x.label, description: x.note || '', startTime: localISO(x.at), endTime: localISO(plusMin(x.at, 15)), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, availability: 'AVAILABILITY_FREE', overrideReminders: [{ method: 'popup', minutes: 0 }], ...(x.daily ? { recurrenceData: ['RRULE:FREQ=DAILY'] } : {}) }); x.sent = true; n++; } $(out).textContent = `${n} reminder${n > 1 ? 's' : ''} added to Google Calendar.`; return true; }
+  catch (e) { $(out).textContent = (n ? `Added ${n}, then stopped. ` : '') + (e?.code === 'server_not_connected' ? 'Connect Google Calendar in Claude first, or use your phone calendar.' : 'Google Calendar did not accept that. Try the phone calendar instead.'); return false; }
 }
-const phone = async evs => { try { await downloads.save({ filename: 'cooking-reminders.ics', data: ics(evs, new Date()) }); $('ps').textContent = 'Open the file to add the reminders to your calendar.'; } catch { $('ps').textContent = 'The file was not saved.'; } };
+const phone = async (evs, out = 'ps') => { try { await downloads.save({ filename: 'cooking-reminders.ics', data: ics(evs, new Date()) }); $(out).textContent = 'Open the file to add the reminders to your calendar.'; } catch { $(out).textContent = 'The file was not saved.'; } };
 $('pd').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const live = () => PL.rem.filter(x => x.on !== false && x.at > new Date());
   if (b.id === 'pg') { if (!PL.rem.length) return; storePlan(); $('pc').hidden = false; b.textContent = 'Plan saved'; change(); calButtons(); if (!isSaved(PL.r)) await save({ ...PL.r }); $('ps').textContent = mcp || downloads ? 'Now add the reminders to a calendar so your phone alerts you.' : 'Your checklist is on the Plan tab.'; $('pc').scrollIntoView({ block: 'nearest' }); }
@@ -489,9 +511,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
   if ('close' in D) return b.closest('dialog').close();
   if (D.r && POOL.has(D.r)) return show(POOL.get(D.r));
-  if (D.go) { tab(D.go); mode('all'); scrollTo(0, 0); }
-  if (D.c) { S.country = D.c; $('country').value = D.c; S.type = ''; q = $('q').value = ''; tab('recipes'); mode('all'); scrollTo(0, 0); }
-  if ('clr' in D) { S.country = S.type = ''; S.time = 0; fields(); q = $('q').value = ''; limit = 24; keep(); drawRecipes(); }
+  if (D.go) { useF = ''; tab(D.go); mode('all'); scrollTo(0, 0); }
+  if (D.c) { useF = ''; S.country = D.c; $('country').value = D.c; S.type = ''; q = $('q').value = ''; tab('recipes'); mode('all'); scrollTo(0, 0); }
+  if (D.use) { useF = D.use; S.country = S.type = ''; S.time = 0; fields(); q = $('q').value = ''; limit = 24; tab('recipes'); mode('all'); scrollTo(0, 0); }
+  if ('alerts' in D) openAlerts();
+  if ('clr' in D) { useF = ''; S.country = S.type = ''; S.time = 0; fields(); q = $('q').value = ''; limit = 24; keep(); drawRecipes(); }
   if ('imp' in D) openImport(); if ('ai' in D) openTaste();
   if (D.tick) { const x = S.plan.rem[+D.tick]; x.done = !x.done; if (x.id === 'thaw' && x.done) S.frozen = S.frozen.filter(h => { const out = S.plan.frozen.some(m => hit(h, m)); if (out) S.added[h] = { t: Date.now() }; return !out; }); change(); }
   if ('planopen' in D) openRecipe(S.plan.r); if ('planedit' in D) openPlan(S.plan.r, S.plan);
