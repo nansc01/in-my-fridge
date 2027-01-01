@@ -105,10 +105,12 @@ function drawHome() {
 function drawFridge() {
   S.have = [...new Set(S.have.map(respell))]; S.frozen = S.frozen.map(respell);
   if (!S.fz1) { S.fz1 = true; S.frozen = [...new Set([...S.frozen, ...S.have.filter(h => /^frozen\b/i.test(h))])]; }
-  const fz = h => S.frozen.includes(h), li = (h, i) => `<li>${pill(h)}<svg viewBox="0 0 56 52" aria-hidden="true">${artOf(h)}</svg><div class="tag"><button data-x="${i}" aria-label="${esc(h)}, options">${esc(h)}</button><button data-out="${i}" aria-label="Remove ${esc(h)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div></li>`;
-  const box = (t, k, f) => `<section class="z${k}"><h3>${t}</h3><ul>${S.have.map((h, i) => f(h) ? li(h, i) : '').join('')}</ul></section>`;
-  $('shelf').innerHTML = ZONES.map((z, k) => box(z, k, h => !fz(h) && !isSauce(h) && zoneOf(zh(h)) === k)).join('');
-  $('fz').innerHTML = box('Freezer', 9, fz);
+  const fz = h => S.frozen.includes(h), li = itemHTML;
+  // Each shelf is as wide as its food needs, and empty ones share one line, so the whole fridge fits on a screen.
+  const box = (t, k, f) => { const l = S.have.map((h, i) => f(h) ? li(h, i) : '').filter(Boolean); return l.length ? `<section class="z${k}" style="--n:${Math.min(4, l.length)}"><h3>${t}</h3><ul>${l.join('')}</ul></section>` : ''; };
+  const rows = ZONES.map((z, k) => box(z, k, h => !fz(h) && !isSauce(h) && zoneOf(zh(h)) === k)), none = ZONES.filter((z, k) => !rows[k]);
+  $('shelf').innerHTML = rows.join('') + (none.length ? `<p class="no">${none.length === ZONES.length ? 'Nothing here yet. Add your food above.' : 'Empty: ' + none.map(z => z[0].toLowerCase() + z.slice(1)).join('; ')}</p>` : '');
+  $('fz').innerHTML = box('Freezer', 9, fz) || '<p class="no"><b>Freezer</b>, empty</p>';
   drawRack(); drawSoon(); drawMake();
   if (!$('fsay').textContent && S.sample) $('fsay').textContent = 'These are sample items. Swap in what you really have.';
 }
@@ -116,9 +118,9 @@ function drawFridge() {
 const mkRow = r => `<button class="mk" data-r="${ref(r)}"><span class="im">${pic(r)}</span><span class="tx"><h3>${esc(r.title)}</h3>${usesUp(r) || `<small>${esc(sub(r))}</small>`}${need(r)}</span></button>`;
 let mkN = 0;
 function drawMake(force) {
-  const box = $('fmk'); if (S.view !== 'fridge' && !force) { mkN = 0; return; }
+  const box = $('fmk'); if (S.view !== 'fridge' && !force) { mkN = 0; return; } $('unitw').style.setProperty('--fz', $('fz').offsetHeight + 'px');
   const wide = matchMedia('(min-width:700px)').matches, unit = $(S.room === 'sauce' ? 'cabw' : 'unitw').offsetHeight, rest = document.querySelector('.kit').offsetHeight - box.offsetHeight;
-  mkN = wide ? Math.max(4, Math.min(24, Math.floor((unit - rest) / 88))) : 5;
+  mkN = wide ? Math.max(3, Math.min(24, Math.round((unit - rest) / 88))) : 5;
   const M = mealOf(S)[0]; const best = rank(S, LIB).filter(x => forMeal(M, x.r) && x.main && x.r.ingredients.length > (/br/.test(M) ? 1 : 2)).map(x => ({ ...x, v: x.miss.length - .7 * x.main - x.urg - mealScore(M, x.r) - lean(x.r) })); const top = mix(best, mkN);
   box.innerHTML = top.map(x => mkRow(x.r)).join('') || `<p>${LIB.length ? 'Add a few ingredients to see what you can make.' : 'Loading recipes…'}</p>`;
 }
@@ -184,9 +186,9 @@ const QUICK = [['Chinese kitchen', [['soy sauce', '生抽'], ['dark soy sauce', 
 const QSET = new Set(QUICK.flatMap(g => g[1].map(x => norm(x[0]))));
 const isSauce = h => { if ((S.rack || []).includes(h)) return true; const n = zh(h).toLowerCase(), k = iconOf(h); if (QSET.has(norm(h))) return true;
   return k === 'shaker' || k === 'bottle' && !/juice|water|beer|drink|\b(red|white|sparkling) wine|^wine$|spirits|rum|vodka|gin|whisk|tequila|brandy|sake$/.test(n) || k === 'jar' && /paste|chili|chilli|gochujang|miso|laoganma|crisp|tahini|bean|pesto|hot pot/.test(n); };
-const RACKS = ['Sauces', 'Oils, vinegars and cooking wine', 'Pastes and jars', 'Spices and dry seasonings'];
+const RACKS = ['Sauces', 'Oils, vinegars', 'Pastes, jars', 'Spices'];
 const rackOf = h => { const n = zh(h).toLowerCase(), k = iconOf(h); return /\boils?$|vinegar|cooking wine|shaoxing|mirin/.test(n) ? 1 : ['shaker', 'bag', 'nuts'].includes(k) ? 3 : k === 'jar' || k === 'tofu' || /laoganma/.test(n) ? 2 : 0; };
-const itemHTML = (h, i) => `<li><svg viewBox="0 0 56 52" aria-hidden="true">${artOf(h)}</svg><div class="tag"><button data-x="${i}" aria-label="${esc(h)}, options">${esc(h)}</button><button data-out="${i}" aria-label="Remove ${esc(h)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div></li>`;
+const itemHTML = (h, i) => { const n = daysLeft(S, h), p = n != null && n <= 5 ? pill(h) : ''; return `<li><div class="tag"><button data-x="${i}" aria-label="${esc(h)}, ${p ? leftText(n) + ', ' : ''}options"><svg viewBox="0 0 56 52" aria-hidden="true">${artOf(h)}</svg><b>${esc(h)}</b>${p}</button><button data-out="${i}" aria-label="Remove ${esc(h)}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div></li>`; };
 function drawRack() {
   const on2 = S.room === 'sauce', own = S.have.filter(isSauce), box = $('cab');
   $('unitw').hidden = on2; $('cabw').hidden = !on2;
@@ -194,7 +196,7 @@ function drawRack() {
   $('ing').placeholder = on2 ? 'soy sauce, vinegar, 老干妈' : 'chicken, rice, 番茄'; $('clr').textContent = on2 ? 'Clear sauces' : 'Empty fridge'; $('ftitle').textContent = on2 ? 'Your sauces' : 'Your fridge';
   $('fhint').textContent = on2 ? 'Tap × to remove a sauce. Recipes stop listing it as missing once it is here.' : 'Tap × to remove an item, or tap its name to change its date or move it to the freezer. Dates are estimates based on US food storage charts and when you added the food.';
   if (!on2) return;
-  box.innerHTML = own.length ? RACKS.map((t, k) => { const l = S.have.map((h, i) => isSauce(h) && rackOf(h) === k ? itemHTML(h, i) : '').join(''); return l && `<section><h3>${t}</h3><ul>${l}</ul></section>`; }).join('') : '<section><h3>Nothing here yet. Tap what you have below.</h3><ul></ul></section>';
+  box.innerHTML = own.length ? RACKS.map((t, k) => { const l = S.have.map((h, i) => isSauce(h) && rackOf(h) === k ? itemHTML(h, i) : '').filter(Boolean); return l.length ? `<section style="--n:${Math.min(4, l.length)}"><h3>${t}</h3><ul>${l.join('')}</ul></section>` : ''; }).join('') : '<section><p class="no">Nothing here yet. Tap what you have below.</p></section>';
   const sc = [...$('quick').querySelectorAll('.opts')].map(x => x.scrollLeft), has1 = n => S.have.some(h => norm(h) === norm(n));
   $('quick').innerHTML = '<h2>Tap what you have</h2>' + QUICK.map(g => `<h3>${g[0]}</h3><div class="opts">${g[1].map(([n, z]) => `<button data-q="${n}" aria-pressed="${has1(n)}">${n} <small>${z}</small></button>`).join('')}</div>`).join('');
   $('quick').querySelectorAll('.opts').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
