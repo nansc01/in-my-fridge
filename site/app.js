@@ -124,6 +124,19 @@ function drawMake(force) {
   const M = mealOf(S)[0]; const best = rank(S, LIB).filter(x => forMeal(M, x.r) && x.main && x.r.ingredients.length > (/br/.test(M) ? 1 : 2)).map(x => ({ ...x, v: x.miss.length - .7 * x.main - x.urg - mealScore(M, x.r) - lean(x.r) })); const top = mix(best, mkN);
   box.innerHTML = top.map(x => mkRow(x.r)).join('') || `<p>${LIB.length ? 'Add a few ingredients to see what you can make.' : 'Loading recipes…'}</p>`;
 }
+// ---------- Opening the fridge ----------
+// The doors start closed when you come to this tab and swing open once the fridge is in view. Tap a door to close or open it.
+const unitEl = document.querySelector('.unit'); let fdT = 0;
+const openDoors = () => { if (!unitEl.classList.contains('shut')) return; unitEl.classList.replace('shut', 'opening'); clearTimeout(fdT); fdT = setTimeout(() => unitEl.classList.remove('opening'), 2200); };
+const shutDoors = () => {
+  clearTimeout(fdT); ['strawberry', 'lemon', 'broccoli'].forEach((f, i) => { const m = $('mg' + (i + 1)); if (!m.firstChild) m.innerHTML = `<svg viewBox="0 0 56 52">${artOf(f)}</svg>`; });
+  const x = soonest(5)[0]; $('memo').textContent = x ? `Use soon: ${x.h}` : ''; unitEl.querySelectorAll('#shelf li').forEach((l, i) => l.style.setProperty('--i', Math.min(i, 14)));
+  unitEl.classList.remove('opening'); unitEl.classList.add('shut');
+};
+const doorEye = new IntersectionObserver(l => { if (l.at(-1).isIntersecting) { doorEye.disconnect(); fdT = setTimeout(openDoors, 450); } }, { rootMargin: '0px 0px -36% 0px' });
+const playDoors = () => { if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; shutDoors(); doorEye.disconnect(); doorEye.observe(unitEl); };
+unitEl.addEventListener('click', e => { if (e.target.closest('.fdoor')) { doorEye.disconnect(); openDoors(); } else if (e.target.closest('.door') && !matchMedia('(prefers-reduced-motion:reduce)').matches) { doorEye.disconnect(); shutDoors(); } });
+unitEl.addEventListener('focusin', () => { doorEye.disconnect(); openDoors(); });
 let mkT = 0; on(window, 'resize', () => { clearTimeout(mkT); mkT = setTimeout(() => { if (S.view === 'fridge') drawMake(); }, 150); });
 // Recipes added in the last three weeks get their own button on the Recipes tab.
 const isNew = r => r.added && Date.now() - new Date(r.added + 'T12:00') < 21 * 864e5;
@@ -148,7 +161,7 @@ const change = () => { sync(); draw(); };
 const add = l => { let n = 0; if (S.sample && l.length) S.sample = false; for (const x of l) { const v = respell(x.slice(0, 40).trim()); if (v && !S.have.some(h => norm(h) === norm(v))) { S.have.push(v); n++; if (/^frozen\b/i.test(v) && !S.frozen.includes(v)) S.frozen.push(v); } } change(); return n; };
 const split2 = s => s.split(/[,;，、；\n]| and /i).map(x => x.trim()).filter(Boolean);
 const VIEWS = ['home', 'fridge', 'recipes', 'community', 'list'];
-const tab = v => { S.view = VIEWS.includes(v) ? v : 'home'; keep(); for (const x of VIEWS) { $('v-' + x).hidden = x !== S.view; $('n-' + x).setAttribute('aria-pressed', x === S.view); } if (S.view === 'fridge') drawMake(); refit(); };
+const tab = v => { S.view = VIEWS.includes(v) ? v : 'home'; keep(); for (const x of VIEWS) { $('v-' + x).hidden = x !== S.view; $('n-' + x).setAttribute('aria-pressed', x === S.view); } if (S.view === 'fridge') { drawMake(); playDoors(); } refit(); };
 document.documentElement.classList.toggle('app', !!navigator.standalone || matchMedia('(display-mode:standalone)').matches);
 for (const v of VIEWS) $('n-' + v).onclick = () => { if (useF) { useF = ''; drawRecipes(); } tab(v); scrollTo(0, 0); };
 const mode = m => { S.mode = m; limit = 24; keep(); drawRecipes(); };
@@ -201,7 +214,7 @@ function drawRack() {
   $('quick').innerHTML = '<h2>Tap what you have</h2>' + QUICK.map(g => `<h3>${g[0]}</h3><div class="opts">${g[1].map(([n, z]) => `<button data-q="${n}" aria-pressed="${has1(n)}">${n} <small>${z}</small></button>`).join('')}</div>`).join('');
   $('quick').querySelectorAll('.opts').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
 }
-const setRoom = r => { S.room = r; $('fsay').textContent = ''; keep(); drawFridge(); };
+const setRoom = r => { S.room = r; $('fsay').textContent = ''; keep(); drawFridge(); if (r !== 'sauce') playDoors(); };
 $('rf').onclick = () => setRoom('fridge'); $('rs').onclick = () => setRoom('sauce');
 $('quick').onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; const n = b.dataset.q, h = S.have.filter(x => norm(x) === norm(n)); if (h.length) S.have = S.have.filter(x => !h.includes(x)); else S.have.push(n); S.sample = false; change(); $('quick').querySelector(`[data-q="${n}"]`).focus({ preventScroll: true }); };
 
